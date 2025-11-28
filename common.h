@@ -6,6 +6,12 @@
 #include <vector>
 #include <array>
 #include <boost/asio.hpp>
+#include <boost/dynamic_bitset.hpp>
+#include <boost/shared_array.hpp>
+#include <memory>
+#include <cstring>
+#include <stdexcept> // 添加异常处理所需头文件
+
 
 //公共宏定义
 #define BUFFER_SIZE 1024
@@ -16,6 +22,14 @@
 #define ENTH0_ADDR	"172.23.145.2"  // 设置IP地址，其他情况要使用ifconfig下面输出的网络地址
 #define ENTH0_PORT	11001
 #define MAX_LISTENERS 10
+
+typedef boost::shared_ptr<boost::asio::io_context> io_context_ptr;
+typedef boost::shared_ptr<boost::asio::ip::tcp::acceptor> acceptor_ptr;
+typedef boost::shared_ptr<boost::asio::ip::tcp::socket> socket_ptr;
+
+using GroupBits = boost::dynamic_bitset<>; // 若需显式固定256位：boost::dynamic_bitset<256>
+
+const int MAX_GROUPS = 256;
 
 // mqtt 配置
 struct MqttConfig {
@@ -28,19 +42,41 @@ struct MqttConfig {
     std::string password;
 };
 
-// TCP服务器配置
-struct TcpConfig {
-    uint16_t port;
-    std::string ip_address;
-    int backlog;
+struct shared_buffer {
+    boost::shared_array<char> buffer;
+    size_t size;
+
+    shared_buffer(size_t size, bool zero_init = false) : size(size) {
+        if (size == 0) {
+            buffer.reset();
+            return;
+        }
+        try {
+            buffer = boost::shared_array<char>(new char[size]);
+        } catch (const std::bad_alloc& e) {
+            throw std::runtime_error("shared_buffer allocation failed: " + std::string(e.what()) + 
+                                   " (requested size: " + std::to_string(size) + ")");
+        }
+        if (zero_init) {
+            memset(buffer.get(), 0, size);
+        }
+    }
+
+    boost::asio::mutable_buffers_1 asio_buff() {
+        return boost::asio::buffer(buffer.get(), size);
+    }
+
+    boost::asio::const_buffers_1 const_asio_buff() const {
+        return boost::asio::const_buffers_1(buffer.get(), size);
+    }
+
+    bool empty() const { return size == 0; }
+
+    char* data() { return buffer.get(); }
+    const char* data() const { return buffer.get(); }
+    size_t length() const { return size; }
 };
 
-// 设备类型枚举
-enum class DeviceType {
-    UNKNOWN = -1,
-    WATER_SURFACE = 0,
-    UNDERWATER = 1
-};
-
+// TianTongDevice Client info
 
 #endif
