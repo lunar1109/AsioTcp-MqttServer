@@ -1,3 +1,4 @@
+#pragma once
 #include "common.h"
 #include <iostream>
 struct TianTongDevice
@@ -20,26 +21,17 @@ struct TianTongDevice
     TianTongDevice(boost::asio::io_context& io) 
         : mGroupID(SEGMENT_BITS * TOTAL_SEGMENTS)
         , mDeviceType(WATER_SURFACE)
+        , mIsAuthenticated(false)
+
     {
         mDeviceSocket.reset(new boost::asio::ip::tcp::socket(io));
     }
 
     // 构造函数2：自定义设备类型
-    TianTongDevice(boost::asio::io_context& io, DeviceType deviceType)
-        : mGroupID(SEGMENT_BITS * TOTAL_SEGMENTS)
-        , mDeviceType(deviceType)
-    {
-        mDeviceSocket.reset(new boost::asio::ip::tcp::socket(io));
-    }
+    TianTongDevice(boost::asio::io_context& io, DeviceType deviceType);
 
     // 构造函数3：从完整指令初始化（设备类型+8个分组段值）
-    TianTongDevice(boost::asio::io_context& io, const std::string& cmd)
-        : mGroupID(SEGMENT_BITS * TOTAL_SEGMENTS)
-        , mDeviceType(UNKNOWN)
-    {
-        mDeviceSocket.reset(new boost::asio::ip::tcp::socket(io));
-        parseCmdAndUpdateGroups(cmd); // 解析指令并初始化分组
-    }
+    TianTongDevice(boost::asio::io_context& io, const std::string& cmd);
 
     // ------------------- 核心功能：解析指令并更新分组 -------------------
     // 输入：完整指令（如"INFO#0#1#2#3#4294967295#1#2#3#6#END"）
@@ -52,6 +44,8 @@ struct TianTongDevice
 
     // ------------------- 原有便捷接口（保持不变） -------------------
     bool isInGroup(uint8_t group_id) const;
+
+    bool isAuthenticated() const;
 
     void joinGroup(uint8_t group_id);
 

@@ -11,6 +11,7 @@
 #include <memory>
 #include <cstring>
 #include <stdexcept> // 添加异常处理所需头文件
+#include <boost/enable_shared_from_this.hpp>
 
 
 //公共宏定义

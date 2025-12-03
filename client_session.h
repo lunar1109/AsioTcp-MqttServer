@@ -1,0 +1,74 @@
+#pragma once
+#include "common.h"
+#include <iostream>
+// #include <boost/thread/mutex.hpp>
+#include <deque>
+#include <boost/thread/shared_mutex.hpp>
+#include "tiantonginfo.h"
+#include <boost/make_shared.hpp>
+#include "tcp_server.h"
+using namespace boost::asio;
+
+// 客户端配置参数
+const size_t MAX_CLIENTS = 1000;          // 最大客户端数
+//const uint16_t SERVER_PORT = 9001;       // 服务器端口
+
+const size_t MAX_BUFFER_SIZE = 1024 * 8; // 最大消息长度（8KB）
+
+// 客户端连接类
+class ClientSession : public std::enable_shared_from_this<ClientSession> {
+    public:
+        ClientSession(io_context& io_ctx) : mIoContext(io_ctx),mDevice(io_ctx)
+        {
+        }
+    
+        ~ClientSession() {
+            if(mDevice.mDeviceSocket->is_open())
+            {
+                std::cout << "Client disconnected: " << mDevice.mDeviceSocket->remote_endpoint() << std::endl;
+            }else
+            {
+                std::cout << "Client dispearted: " << std::endl;
+            }
+            
+                    //   << " (Group: " << self->mDevice.mGroupID << ", Type: " << device_type_ << ")" 
+        }
+    
+        socket_ptr socket() { return mDevice.mDeviceSocket; }
+    
+        // 启动会话（开始异步读取）
+        void start();
+    
+        // 设置客户端分组和设备类型（认证后调用）
+        bool set_info(const std::string& cmd);
+    
+        // 获取客户端信息
+        GroupBits get_group() const;
+        std::string get_group_str() const;
+    
+        TianTongDevice::DeviceType get_device_type() const;
+        std::string get_device_type_str() const;
+    
+        bool is_authenticated() const;
+    
+        // 异步发送消息
+        void async_send(const std::string& message);
+    
+    private:
+        // 异步读取数据
+        void do_read();
+    
+        // 处理认证消息
+        void handle_authentication(const std::string& auth_msg);
+    
+        // 异步写入数据
+        void do_write();
+    
+    private:
+        TianTongDevice mDevice;
+        io_context& mIoContext;
+        
+        mutable boost::shared_mutex mutex_;     // 保护客户端信息的读写锁
+        boost::mutex write_mutex_;              // 保护写队列的互斥锁
+        std::deque<std::string> write_queue_;      // 写消息队列（防止并发写入冲突）
+    };

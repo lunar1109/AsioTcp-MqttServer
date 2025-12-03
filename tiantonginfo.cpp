@@ -1,6 +1,33 @@
 #include "tiantonginfo.h"
+#include <iostream>
+#include <sstream>
 
+using namespace boost::asio;
+using namespace boost::asio::ip;
+// TianTongDevice::TianTongDevice(boost::asio::io_context& io) 
+//         : mGroupID(SEGMENT_BITS * TOTAL_SEGMENTS)
+//         , mDeviceType(WATER_SURFACE)
+//         , mIsAuthenticated(false)
 
+//     {
+//         mDeviceSocket.reset(new boost::asio::ip::tcp::socket(io));
+//     }
+TianTongDevice::TianTongDevice(boost::asio::io_context& io, DeviceType deviceType)
+        : mGroupID(SEGMENT_BITS * TOTAL_SEGMENTS)
+        , mDeviceType(deviceType)
+        , mIsAuthenticated(false)
+    {
+        mDeviceSocket.reset(new boost::asio::ip::tcp::socket(io));
+    }
+
+TianTongDevice::TianTongDevice(boost::asio::io_context& io, const std::string& cmd)
+    : mGroupID(SEGMENT_BITS * TOTAL_SEGMENTS)
+    , mDeviceType(UNKNOWN)
+    , mIsAuthenticated(true)
+{
+    mDeviceSocket.reset(new boost::asio::ip::tcp::socket(io));
+    parseCmdAndUpdateGroups(cmd); // 解析指令并初始化分组
+}
 
 // ------------------- 核心功能：解析指令并更新分组 -------------------
 // 输入：完整指令（如"INFO#0#1#2#3#4294967295#1#2#3#6#END"）
@@ -51,7 +78,7 @@ bool TianTongDevice::parseCmdAndUpdateGroups(const std::string& cmd) {
             std::cerr << "警告：分组段" << seg_idx << "更新失败，保持原有值" << std::endl;
         }
     }
-
+    mIsAuthenticated = true;
     return true;
 }
 
@@ -94,6 +121,9 @@ bool TianTongDevice::isInGroup(uint8_t group_id) const {
     return mGroupID.test(group_id);
 }
 
+bool TianTongDevice::isAuthenticated() const{
+    return mIsAuthenticated;
+}
 void TianTongDevice::joinGroup(uint8_t group_id) {
     if (group_id < mGroupID.size()) mGroupID.set(group_id, true);
 }
