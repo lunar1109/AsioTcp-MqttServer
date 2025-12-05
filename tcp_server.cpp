@@ -188,6 +188,7 @@ void TcpServer::run() {
                 asio::ip::address::from_string(ENTH0_ADDR), 
                 ENTH0_PORT
             );
+            std::cout << "[Thread " << std::this_thread::get_id();
             cout << "使用地址: " << ENTH0_ADDR << ", 端口: " << ENTH0_PORT << endl;
         }
         catch(const std::exception& e)

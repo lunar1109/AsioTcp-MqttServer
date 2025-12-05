@@ -8,6 +8,7 @@ void ClientSession::start() {
      // 添加错误检查
      boost::system::error_code ec;
      auto endpoint = mDevice.mDeviceSocket->remote_endpoint(ec);
+     std::cout << "[Thread " << std::this_thread::get_id();
      if (!ec) {
          std::cout << "New client connected: " << endpoint << std::endl;
      } else {
@@ -97,8 +98,14 @@ void ClientSession::do_read() {
     socket()->async_read_some(buffer_->asio_buff(), [this, self, buffer_](const boost::system::error_code& ec, size_t bytes_transferred) {
         if (!ec && bytes_transferred > 0) {
             std::string message(buffer_->data(), bytes_transferred);
-            std::cout << "Received from " << socket()->remote_endpoint() 
-                      << ": " << message << std::endl;
+            std::cout << "[Thread " << std::this_thread::get_id() ;
+            boost::system::error_code ec;
+            auto endpoint = socket()->remote_endpoint(ec);
+            if (!ec) {
+                std::cout << "Received from " << endpoint << ": " << message << std::endl;
+            } else {
+                std::cout << "Received from unknown endpoint: " << message << "Error:" << ec.message() << std::endl;
+            }
 
             // 处理消息：首次消息为认证消息（格式：group:device_type）
             if (!is_authenticated()) {
@@ -113,6 +120,8 @@ void ClientSession::do_read() {
             do_read();
         } else {
             // 连接关闭，从服务器中移除
+            std::cout << "[Thread " << std::this_thread::get_id() << "] Client disconnected: " << socket()->remote_endpoint().address() << std::endl;
+            std::cerr << "Disconnect reason: " << ec.message() << " (error code: " << ec.value() << ")" << std::endl;
             TcpServer::get_instance().remove_client(shared_from_this());
         }
     });

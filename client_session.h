@@ -25,7 +25,16 @@ class ClientSession : public std::enable_shared_from_this<ClientSession> {
         ~ClientSession() {
             if(mDevice.mDeviceSocket->is_open())
             {
-                std::cout << "Client disconnected: " << mDevice.mDeviceSocket->remote_endpoint() << std::endl;
+                boost::system::error_code ec;
+                auto endpoint = mDevice.mDeviceSocket->remote_endpoint(ec);
+                if(!ec)
+                {
+                    std::cout << "Client disconnected: " << endpoint << std::endl;
+                }else
+                {
+                    std::cerr << "Client disconnected error: " << ec.message() << std::endl;
+                }
+                //std::cout << "Client disconnected: " << mDevice.mDeviceSocket->remote_endpoint() << std::endl;
             }else
             {
                 std::cout << "Client dispearted: " << std::endl;
