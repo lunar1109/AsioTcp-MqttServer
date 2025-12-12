@@ -59,8 +59,8 @@ private:
     socket_ptr socket;
     std::vector<std::thread> thread_pool_;               // 线程池
     std::unordered_set<std::shared_ptr<ClientSession>> clients_; // 所有已认证客户端
-    // 分组索引：group -> device_type -> weak_ptr<ClientSession>
-    std::unordered_map<GroupBits, std::unordered_map<TianTongDevice::DeviceType, std::unordered_set<std::weak_ptr<ClientSession>>>> group_clients_;
+    // 分组索引：group int -> device_type -> weak_ptr<ClientSession>
+    std::unordered_map<int, std::unordered_map<TianTongDevice::DeviceType, std::unordered_set<std::weak_ptr<ClientSession>>>> group_clients_;
     mutable boost::shared_mutex clients_mutex_;            // 保护客户端集合的读写锁
 
     // 接受新连接

@@ -173,3 +173,37 @@ GroupBits TianTongDevice::string_to_dynamic_bitset(const std::string& dec_str, s
     }
     return result;
 }
+
+void TianTongDevice::printAllJoinedGroups() const
+{
+    std::string device_type;
+    switch (mDeviceType) {
+        case WATER_SURFACE:
+            device_type = "水面";
+            break;
+        case UNDERWATER:
+            device_type = "水下";
+            break;
+        default:
+            device_type = "未知";
+            break;
+    }
+    std::cout << "设备类型：" << device_type << std::endl;
+    std::cout << "所有已加入的分组: ";
+    bool has_groups = false;
+    
+    for (size_t i = 0; i < mGroupID.size(); ++i) {
+        if (mGroupID.test(i)) {
+            if (has_groups) {
+                std::cout << ", ";
+            }
+            std::cout << i + 1;
+            has_groups = true;
+        }
+    }
+    
+    if (!has_groups) {
+        std::cout << "无";
+    }
+    std::cout << std::endl;
+}

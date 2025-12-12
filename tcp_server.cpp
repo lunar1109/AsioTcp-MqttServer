@@ -275,7 +275,11 @@ void TcpServer::add_authenticated_client(std::shared_ptr<ClientSession> client)
     GroupBits group = client->get_group();
     auto device_type = client->get_device_type();
     clients_.insert(client);
-    group_clients_[group][device_type].insert(client);
+    for(size_t i = group.find_first(); i != group.npos; i = group.find_next(i))
+    {
+        group_clients_[i][device_type].insert(client);
+    }
+    
 }
 
     // 移除客户端
@@ -288,20 +292,36 @@ void TcpServer::remove_client(std::shared_ptr<ClientSession> client) {
     GroupBits group = client->get_group();
     auto device_type = client->get_device_type();
 
-    // 从索引中移除
-    auto group_it = group_clients_.find(group);
-    if (group_it != group_clients_.end()) {
-        auto type_it = group_it->second.find(device_type);
-        if (type_it != group_it->second.end()) {
-            type_it->second.erase(client);
-            if (type_it->second.empty()) {
-                group_it->second.erase(type_it);
+    for(int i = group.find_first(); i != group.npos; i = group.find_next(i))
+    {
+            auto group_it = group_clients_.find(i);
+            if (group_it != group_clients_.end()) {
+                auto type_it = group_it->second.find(device_type);
+                if (type_it != group_it->second.end()) {
+                    type_it->second.erase(client);
+                    if (type_it->second.empty()) {
+                        group_it->second.erase(type_it);
+                    }
+                }
+                if (group_it->second.empty()) {
+                    group_clients_.erase(group_it);
+                }
             }
-        }
-        if (group_it->second.empty()) {
-            group_clients_.erase(group_it);
-        }
     }
+    // 从索引中移除
+    // auto group_it = group_clients_.find(group);
+    // if (group_it != group_clients_.end()) {
+    //     auto type_it = group_it->second.find(device_type);
+    //     if (type_it != group_it->second.end()) {
+    //         type_it->second.erase(client);
+    //         if (type_it->second.empty()) {
+    //             group_it->second.erase(type_it);
+    //         }
+    //     }
+    //     if (group_it->second.empty()) {
+    //         group_clients_.erase(group_it);
+    //     }
+    // }
 
     // 从客户端集合中移除
     clients_.erase(client);
@@ -312,25 +332,38 @@ void TcpServer::forward_message(std::shared_ptr<ClientSession> sender, const std
     boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_);
     GroupBits group = sender->get_group();
     auto sender_type = sender->get_device_type();
-
-    // 查找同分组的所有设备类型
-    auto group_it = group_clients_.find(group);
-    if (group_it == group_clients_.end()) {
-        std::cout << "No clients in group: " << group << std::endl;
-        return;
-    }
-
     // 构建转发消息（包含发送者信息）
     string forward_msg = "[From " + sender->get_device_type_str() + "] " + message;
-
-    // 遍历同分组的所有不同设备类型
-    for (const auto& [device_type, clients] : group_it->second) {
-        if (device_type != sender_type) { // 排除发送者自身类型
-            for (const auto& client : clients) {
-                if (auto ptr = client.lock()) { // 检查客户端是否还在线
-                    ptr->async_send(forward_msg);
+    // 查找同分组的所有设备类型
+    for(int i = group.find_first(); i != group.npos; i = group.find_next(i))
+    {
+        auto group_it = group_clients_.find(i);
+        if (group_it == group_clients_.end()) {
+            std::cout << "No clients in group: " << i << std::endl;
+            return;
+        }
+        // 遍历同分组的所有不同设备类型
+        for (const auto& [device_type, clients] : group_it->second) {
+            if (device_type != sender_type) { // 排除发送者自身类型
+                for (const auto& client : clients) {
+                    if (auto ptr = client.lock()) { // 检查客户端是否还在线
+                        ptr->async_send(forward_msg);
+                    }
                 }
             }
         }
     }
+
+    
+
+    // // 遍历同分组的所有不同设备类型
+    // for (const auto& [device_type, clients] : group_it->second) {
+    //     if (device_type != sender_type) { // 排除发送者自身类型
+    //         for (const auto& client : clients) {
+    //             if (auto ptr = client.lock()) { // 检查客户端是否还在线
+    //                 ptr->async_send(forward_msg);
+    //             }
+    //         }
+    //     }
+    // }
 }

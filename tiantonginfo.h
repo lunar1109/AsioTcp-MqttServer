@@ -53,6 +53,7 @@ struct TianTongDevice
 
     // 打印所有分组段的当前值（调试用）
     void printGroupSegments() const;
+    void printAllJoinedGroups() const;
 
 private:
     // 十进制字符串转dynamic_bitset（保持不变）

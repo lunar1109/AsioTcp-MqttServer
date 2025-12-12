@@ -18,7 +18,7 @@ const size_t MAX_BUFFER_SIZE = 1024 * 8; // 最大消息长度（8KB）
 // 客户端连接类
 class ClientSession : public std::enable_shared_from_this<ClientSession> {
     public:
-        ClientSession(io_context& io_ctx) : mIoContext(io_ctx),mDevice(io_ctx)
+        ClientSession(io_context& io_ctx) : mIoContext(io_ctx),mDevice(io_ctx),timeout_timer_(io_ctx),TIMEOUT_SECONDS_(10)
         {
         }
     
@@ -72,12 +72,34 @@ class ClientSession : public std::enable_shared_from_this<ClientSession> {
     
         // 异步写入数据
         void do_write();
+
+        //数据处理函数
+        void process_received_data();
+
+        //处理接收数据超时判断
+        void start_process_received_data_timeout_timer();
+        void stop_process_received_data_timeout_timer();
+        void handle_timeout_exception();
     
     private:
+        enum class ProtocolType : uint8_t {
+            INFO = 0,
+            DATA = 1,
+            CEK = 2,
+            TIMEOUT = 254,
+            UNKNOWN = 255
+        };
         TianTongDevice mDevice;
         io_context& mIoContext;
         
         mutable boost::shared_mutex mutex_;     // 保护客户端信息的读写锁
         boost::mutex write_mutex_;              // 保护写队列的互斥锁
-        std::deque<std::string> write_queue_;      // 写消息队列（防止并发写入冲突）
+        std::deque<std::string> write_queue_;   // 写消息队列（防止并发写入冲突）
+        std::string received_buffer_;          // 读缓冲区
+
+        boost::asio::deadline_timer timeout_timer_;    // 超时定时器
+        const int TIMEOUT_SECONDS_;                    // 超时时间（10秒）
+
+        int error_count_ = 0;
+        const int MAX_ERROR_COUNT = 10;
     };
