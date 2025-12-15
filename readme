@@ -1,8 +1,16 @@
 # 日期：2025-12-12
 # 作者：huzhipeng
+# 发现bug： 1、INFO指令较短时，后面的分组不会处理 
+# 已实现：1、使用makefile进行项目编译，减少编译时间，添加了makefile,.vscode文件夹 2、添加版本输出
+# 待修改：1、加入mqtt功能
+# 版本：TianTongServerAsio.V0.2
+
+# 日期：2025-12-12
+# 作者：huzhipeng
 # 发现bug：1、输出的分组有问题，同一个分组段一次只能加入其中一个 2、INFO指令较短时，后面的分组不会处理 
 # 已实现：1、解决加入多个分组无法转发的问题 2、修改group_clients_变量结构，使用int 代替原来的group_id 3、超时处理逻辑
 # 待修改：
+# 版本：TianTongServerAsio.V0.2
 
 # 日期：2025-12-10
 # 作者：huzhipeng
