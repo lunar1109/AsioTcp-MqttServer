@@ -41,6 +41,8 @@ struct TianTongDevice
     // ------------------- 单独更新某个32位分组段（支持动态修改） -------------------
     // 输入：seg_idx（段索引0~7）、seg_val_str（该段的十进制值字符串）
     bool updateGroupSegment(size_t seg_idx, const std::string& seg_val_str);
+    // 输入：seg_count（段数量0~8）将该分组以后的分组段全部重置为0
+    void resetGroup(size_t seg_count);
 
     // ------------------- 原有便捷接口（保持不变） -------------------
     bool isInGroup(uint8_t group_id) const;

@@ -64,8 +64,12 @@ bool TianTongDevice::parseCmdAndUpdateGroups(const std::string& cmd) {
     }
 
     // 3. 按字段更新对应32位分组段（tokens[1]~tokens[N]对应段0~段N-1，N≤8）
-    // 关键：仅更新指令中存在的分组段，未提及的段保持原有状态
+    // 关键：仅更新指令中存在的分组段，未提及的段reset
     size_t valid_seg_count = tokens.size() - 1; // 分组段数量 = 总字段数 - 1（设备类型）
+    if(valid_seg_count < TOTAL_SEGMENTS)
+    {
+        resetGroup(valid_seg_count);
+    }
     for (size_t seg_idx = 0; seg_idx < valid_seg_count; ++seg_idx) {
         // 只处理0~7的段索引（超出8个的分组段字段忽略，避免越界）
         if (seg_idx >= TOTAL_SEGMENTS) {
@@ -113,6 +117,15 @@ bool TianTongDevice::updateGroupSegment(size_t seg_idx, const std::string& seg_v
     }
 
     return true;
+}
+
+void TianTongDevice::resetGroup(size_t seg_count)
+{
+    for(size_t i = seg_count * SEGMENT_BITS; i < SEGMENT_BITS * TOTAL_SEGMENTS; ++i)
+
+        mGroupID.reset(i);
+    
+    return ;
 }
 
 // ------------------- 原有便捷接口（保持不变） -------------------

@@ -20,6 +20,8 @@
 #define XIAN_DEVICE_START_INDEX 5
 #define MAX_TOPICS 512
 
+#define SERVER_VERSION "Server Version ：TianTongServerAsio-V1.0.3"
+
 #define ENTH0_ADDR	"172.23.145.2"  // 设置IP地址，其他情况要使用ifconfig下面输出的网络地址
 #define ENTH0_PORT	11001
 #define MAX_LISTENERS 10

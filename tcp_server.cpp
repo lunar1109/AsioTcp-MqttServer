@@ -332,8 +332,10 @@ void TcpServer::forward_message(std::shared_ptr<ClientSession> sender, const std
     boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_);
     GroupBits group = sender->get_group();
     auto sender_type = sender->get_device_type();
+    sender->async_send("raden");
     // 构建转发消息（包含发送者信息）
     string forward_msg = "[From " + sender->get_device_type_str() + "] " + message;
+    auto msg_ptr = std::make_shared<std::string>(forward_msg);
     // 查找同分组的所有设备类型
     for(int i = group.find_first(); i != group.npos; i = group.find_next(i))
     {
@@ -347,7 +349,7 @@ void TcpServer::forward_message(std::shared_ptr<ClientSession> sender, const std
             if (device_type != sender_type) { // 排除发送者自身类型
                 for (const auto& client : clients) {
                     if (auto ptr = client.lock()) { // 检查客户端是否还在线
-                        ptr->async_send(forward_msg);
+                        ptr->async_send(*msg_ptr);
                     }
                 }
             }
@@ -366,4 +368,10 @@ void TcpServer::forward_message(std::shared_ptr<ClientSession> sender, const std
     //         }
     //     }
     // }
+}
+
+void TcpServer::forward_message_cek(std::shared_ptr<ClientSession> sender)
+{
+    boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_);
+    sender->async_send("CEK");
 }

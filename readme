@@ -1,16 +1,24 @@
-# 日期：2025-12-12
+# 日期：2025-12-15
+# 作者：huzhipeng
+# 发现bug：
+# 已实现：1、多线程异步服务器的处理客户端的功能。2、实现接收数据完整性判断以及区分协议类型进行解析，添加处理协议的10s超时处理.3、实现设备分组，通过map嵌套实现group_clients_变量，先查找设备类型再查找设备分组进行消息转发。4、移植天通消息转发整个逻辑
+# 修改功能：1、移植天通消息转发整个逻辑  2、解决BUG INFO指令较短时，后面的分组不会处理
+# 待修改：1、加入mqtt功能
+# 版本：TianTongServerAsio-V1.0.3
+
+# 日期：2025-12-15
 # 作者：huzhipeng
 # 发现bug： 1、INFO指令较短时，后面的分组不会处理 
 # 已实现：1、使用makefile进行项目编译，减少编译时间，添加了makefile,.vscode文件夹 2、添加版本输出
 # 待修改：1、加入mqtt功能
-# 版本：TianTongServerAsio.V0.2
+# 版本：TianTongServerAsio-V1.0.2
 
 # 日期：2025-12-12
 # 作者：huzhipeng
 # 发现bug：1、输出的分组有问题，同一个分组段一次只能加入其中一个 2、INFO指令较短时，后面的分组不会处理 
 # 已实现：1、解决加入多个分组无法转发的问题 2、修改group_clients_变量结构，使用int 代替原来的group_id 3、超时处理逻辑
 # 待修改：
-# 版本：TianTongServerAsio.V0.2
+# 版本：TianTongServerAsio-V1.0.2
 
 # 日期：2025-12-10
 # 作者：huzhipeng
@@ -22,4 +30,4 @@
 # 作者：huzhipeng
 # 功能：1、实现服务器基本功能————信息转发
 # 待实现：1、根据特定的设备信息指令实现设备类型和设备分组设置. 2、过长包会出现分包现象，需要解决
-# 版本：TianTongServerAsio.V0.1
+# 版本：TianTongServerAsio-V1.0.1

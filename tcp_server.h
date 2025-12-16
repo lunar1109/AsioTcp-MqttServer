@@ -93,6 +93,7 @@ public:
     void remove_client(std::shared_ptr<ClientSession> client);
     void tcp_server();
     void forward_message(std::shared_ptr<ClientSession> sender, const std::string& message);
+    void forward_message_cek(std::shared_ptr<ClientSession> sender);
 };
 
 #endif

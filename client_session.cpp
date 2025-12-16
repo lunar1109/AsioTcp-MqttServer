@@ -249,8 +249,11 @@ void ClientSession::process_received_data()
             // if (!is_authenticated()) {
             if (type == ProtocolType::INFO) {
                 handle_authentication(message); 
-            } else {
+            } else if(type == ProtocolType::DATA) {
                 TcpServer::get_instance().forward_message(shared_from_this(), message);
+            }else if(type == ProtocolType::CEK)
+            {
+                TcpServer::get_instance().forward_message_cek(shared_from_this());
             }
             
             // 从缓冲区中移除已处理的消息
