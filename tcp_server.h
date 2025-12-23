@@ -10,6 +10,7 @@
 #include <vector>
 #include <unordered_map>
 #include <unordered_set>
+#include "mqtt_async_client.h"
 
 // 优化后的 shared_buffer 结构体
 
@@ -62,6 +63,7 @@ private:
     // 分组索引：group int -> device_type -> weak_ptr<ClientSession>
     std::unordered_map<int, std::unordered_map<TianTongDevice::DeviceType, std::unordered_set<std::weak_ptr<ClientSession>>>> group_clients_;
     mutable boost::shared_mutex clients_mutex_;            // 保护客户端集合的读写锁
+    std::shared_ptr<MqttAsyncClient> mqtt_client;
 
     // 接受新连接
     void accept_new_connection();

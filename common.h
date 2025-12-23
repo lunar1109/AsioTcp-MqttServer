@@ -13,18 +13,37 @@
 #include <stdexcept> // 添加异常处理所需头文件
 #include <boost/enable_shared_from_this.hpp>
 
+// 版本信息
+#define SERVER_VERSION "Server Version ：TianTongServerAsio-V1.0.4"
 
 //公共宏定义
 #define BUFFER_SIZE 1024
-#define CONCURRENT_MAX 1000
-#define XIAN_DEVICE_START_INDEX 5
-#define MAX_TOPICS 512
+// #define CONCURRENT_MAX 1000
+// #define XIAN_DEVICE_START_INDEX 5
+// #define MAX_TOPICS 512
 
-#define SERVER_VERSION "Server Version ：TianTongServerAsio-V1.0.3"
+/************************************************/
+//mqtt服务器宏定义
+#define MQTT_ADDRESS     ("39.103.217.179")
+#define MQTT_PORT        (10200)
+#define CLIENTID    ("TJUAsyncClient256")
+//#define PUB_TOPIC   "hzztest/send"
+//#define SUB_TOPIC   "hzztest/recv"
+#define PUB_TOPIC     ("zx/2105/1")
+#define SUB_TOPIC     ("zx/2105/1/#")
+//#define QOS         1
+#define MQTT_KEEPALIVE_TIME     (60)
+#define USERNAME    "admin"
+#define PASSWORD    "admin"
+#define MAX_TOPICS 512  // 由于每个设备类型有256个分组，总共需要订阅512个主题
+/**************************************************/
 
+/************************************************/
+//tcp服务器宏定义
 #define ENTH0_ADDR	"172.23.145.2"  // 设置IP地址，其他情况要使用ifconfig下面输出的网络地址
 #define ENTH0_PORT	11001
 #define MAX_LISTENERS 10
+/************************************************/
 
 typedef boost::shared_ptr<boost::asio::io_context> io_context_ptr;
 typedef boost::shared_ptr<boost::asio::ip::tcp::acceptor> acceptor_ptr;

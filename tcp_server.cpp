@@ -176,7 +176,7 @@ void TcpServer::run() {
         else{
             io_context = boost::make_shared<asio::io_context>();
         }
-        
+        mqtt_client = std::make_shared<MqttAsyncClient>(*io_context, MQTT_ADDRESS, MQTT_PORT);
         // 启动线程池
         for (size_t i = 0; i < THREAD_POOL_SIZE; ++i) {
             thread_pool_.emplace_back([this]() { io_context->run(); });
@@ -223,6 +223,7 @@ void TcpServer::run() {
                 t.join();
             }
         }
+        std::cout << "Server stopped" << std::endl;
     } catch (const std::exception& e) {
         std::cerr << "Server error: " << e.what() << std::endl;
     }

@@ -11,7 +11,16 @@ void ClientSession::start() {
      std::cout << "[Thread " << std::this_thread::get_id();
      if (!ec) {
          std::cout << "New client connected: " << endpoint << std::endl;
-     } else {
+         boost::asio::socket_base::keep_alive option(true);
+         mDevice.mDeviceSocket->set_option(option, ec);
+         if(!ec)
+         {
+         }else
+         {
+             std::cout << "New client connected (无法设置keep alive: " << ec.message() << ")" << std::endl;      
+         }
+        
+        } else {
          std::cout << "New client connected (无法获取端点信息: " << ec.message() << ")" << std::endl;
      }
      
