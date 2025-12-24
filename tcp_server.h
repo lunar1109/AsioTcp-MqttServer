@@ -71,6 +71,9 @@ private:
     void handle_client(boost::shared_ptr<boost::asio::ip::tcp::socket> socket);
     //设置socket选项
     void set_socket_option(boost::shared_ptr<boost::asio::ip::tcp::socket> socket);
+
+    TianTongDevice::DeviceType get_device_type_form_topic(mqtt::buffer& topic);
+    int get_group_id_from_topic(mqtt::buffer& topic);
     // 信号处理函数（支持优雅关闭）
     // 在 tcp_server.h 中声明为 static
     //static void signal_handler(const boost::system::error_code& ec, int signum, io_context_ptr io_ctx);
@@ -95,6 +98,7 @@ public:
     void remove_client(std::shared_ptr<ClientSession> client);
     void tcp_server();
     void forward_message(std::shared_ptr<ClientSession> sender, const std::string& message);
+    void forward_mqtt_message(mqtt::buffer topic, mqtt::buffer message);
     void forward_message_cek(std::shared_ptr<ClientSession> sender);
 };
 

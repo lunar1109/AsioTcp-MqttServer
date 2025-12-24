@@ -23,6 +23,7 @@ public:
     // 启动客户端（异步连接）
     void start();
     void send_message(const std::string& topic, const std::string& message);
+    void stop();
 
 private:
     // 绑定所有回调（异步客户端支持）

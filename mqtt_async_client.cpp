@@ -1,9 +1,10 @@
 #include "mqtt_async_client.h"
 #include "common.h"
+#include "tcp_server.h"
 
 MqttAsyncClient::MqttAsyncClient(boost::asio::io_context& ioc, const std::string& broker, int port)
     : ioc_(ioc), broker_(broker), port_(port) {
-    // 创建异步客户端（v5.x 需指定协议版本）
+    // 创建异步客户端（v5.x 需指定协议版本,默认为3.1.1版本）
     client_ = MQTT_NS::make_async_client(ioc, broker, port);
     client_->set_client_id(CLIENTID);
     client_->set_clean_session(true);
@@ -18,13 +19,16 @@ MqttAsyncClient::MqttAsyncClient(boost::asio::io_context& ioc, const std::string
 }
 
 MqttAsyncClient::~MqttAsyncClient() {
-    if (is_connected_) {
+    if (client_->connected()) {
         client_->async_disconnect(
             // [optional] checking async_disconnect completion code
             []
             (MQTT_NS::error_code ec){
                 std::cout << "async_disconnect callback: " << ec.message() << std::endl;
             });
+    }else
+    {
+        std::cout << "MQTT客户端已断开" << std::endl;
     }
 }
 
@@ -40,7 +44,11 @@ void MqttAsyncClient::bind_callbacks() {
                 is_connected_ = true;
                 // 异步订阅
                 //client_->subscribe("mqtt_cpp_topic1", mqtt::qos::at_most_once)->async_wait();
-                client_->async_subscribe(SUB_TOPIC, MQTT_NS::qos::at_least_once);
+                client_->async_subscribe(SUB_TOPIC, MQTT_NS::qos::at_least_once,[](MQTT_NS::error_code ec){
+                    std::cout << "[Thread " << std::this_thread::get_id() << "] ";
+                    std::cout << "async_subscribe callback: " << ec.message() << std::endl;
+                });
+                
                 //client_->subscribe("mqtt_cpp_topic2", mqtt::qos::at_most_once)->async_wait();
                 // client_->async_subscribe(
                 //     pid_sub2,
@@ -70,6 +78,16 @@ void MqttAsyncClient::bind_callbacks() {
             }
             // 异步发布消息
             //client_->publish("mqtt_cpp_topic1", "test1", mqtt::qos::at_most_once)->async_wait();
+            client_->async_publish(
+                "zx/2105/1",
+                "hello world",
+                MQTT_NS::qos::at_least_once | MQTT_NS::retain::no,
+                // [optional] checking async_publish completion code
+                []
+                (MQTT_NS::error_code ec){
+                    std::cout << "[Thread " << std::this_thread::get_id() << "] ";
+                }
+            );
             return true;
         }
     );
@@ -88,7 +106,7 @@ void MqttAsyncClient::bind_callbacks() {
             if (pkt_id) std::cout << "packet_id: " << *pkt_id << std::endl;
             std::cout << "topic: " << std::string(topic.data(), topic.size()) << std::endl;
             std::cout << "content: " << std::string(content.data(), content.size()) << std::endl;
-            
+            TcpServer::get_instance().forward_mqtt_message(topic, content);
             // 收到消息后异步断开
             // client_->disconnect()->async_wait([this](boost::system::error_code ec) {
             //     if (!ec) {
@@ -125,7 +143,13 @@ void MqttAsyncClient::start() {
             // [optional] checking async_connect completion code
             []
             (MQTT_NS::error_code ec){
-                std::cout << "连接失败 failed: " << ec.message() << std::endl;
+                if(!ec) {
+                    std::cout << "MQTT连接成功" << std::endl;
+                }else
+                {
+                    std::cout << "连接失败 failed: " << ec.message() << std::endl;
+                }
+                
             }
         );
         // 运行IO上下文（阻塞直到stop）
@@ -138,4 +162,21 @@ void MqttAsyncClient::start() {
 void MqttAsyncClient::send_message(const std::string &topic, const std::string &message)
 {
     client_->async_publish(topic, message, MQTT_NS::qos::at_least_once);
+}
+
+void MqttAsyncClient::stop()
+{
+    if (client_->connected()) {
+        // 发送断开连接请求
+        client_->async_disconnect(
+            [](MQTT_NS::error_code ec) {
+                if (ec) {
+                    std::cout << "MQTT disconnect error: " << ec.message() << std::endl;
+                } else {
+                    std::cout << "MQTT disconnected successfully" << std::endl;
+                }
+            }
+        );
+        is_connected_ = false;
+    }
 }

@@ -230,10 +230,55 @@ void TcpServer::run() {
 }
 
 void TcpServer::stop() {
-    io_context->stop();
+    if(mqtt_client)
+    {
+        mqtt_client->stop();
+    }
+    if(io_context)
+    {
+        io_context->stop();
+    }
+    mqtt_client = nullptr;
 }
 
-io_context_ptr TcpServer::get_iocontext(){
+TianTongDevice::DeviceType TcpServer::get_device_type_form_topic(mqtt::buffer& topic)
+{
+    if(topic.empty())
+    return TianTongDevice::DeviceType::UNKNOWN;
+    if(topic.find("zx/2105/1/0") != 0)
+    {
+        return TianTongDevice::DeviceType::WATER_SURFACE;
+    }else if(topic.find("zx/2105/1/1") != 0)
+    {
+        return TianTongDevice::DeviceType::UNDERWATER;
+    }else
+    {
+        return TianTongDevice::DeviceType::UNKNOWN;
+    }
+}
+
+int TcpServer::get_group_id_from_topic(mqtt::buffer &topic)
+{
+    if(topic.empty())
+    return 0;
+    std::string topic_str(topic.data(), topic.size());
+    size_t last_slash_pos = topic_str.rfind('/');
+    if(last_slash_pos == std::string::npos || last_slash_pos == topic_str.size() - 1)
+    {
+        std::cout << "Get group id error : Invalid topic format" << std::endl;
+        return -1;
+    }
+    std::string num_str = topic_str.substr(last_slash_pos + 1);
+    try {
+        return std::stoi(num_str); // 转为int，如需long用stol，浮点用stof/stod
+    } catch (const std::exception& e) {
+        throw std::invalid_argument("最后一个/后不是有效数字: " + num_str);
+    }
+    return 0;
+}
+
+io_context_ptr TcpServer::get_iocontext()
+{
     return io_context;
 }
 void TcpServer::do_accept(acceptor_ptr acceptor) {
@@ -369,6 +414,29 @@ void TcpServer::forward_message(std::shared_ptr<ClientSession> sender, const std
     //         }
     //     }
     // }
+}
+
+void TcpServer::forward_mqtt_message(mqtt::buffer topic, mqtt::buffer message)
+{
+    boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_);
+    std::string forward_msg = "[From MQTT] " + std::string(message.data(), message.size());
+    TianTongDevice::DeviceType sender_type = get_device_type_form_topic(topic);
+    int groupID = get_group_id_from_topic(topic);
+    auto group_it = group_clients_.find(groupID - 1);
+    if (group_it == group_clients_.end()) {
+        std::cout << "No clients in group: " << groupID << std::endl;
+        return;
+    }
+    // 遍历同分组的所有不同设备类型
+    for (const auto& [device_type, clients] : group_it->second) {
+        if (device_type != sender_type) { // 排除发送者自身类型
+            for (const auto& client : clients) {
+                if (auto ptr = client.lock()) { // 检查客户端是否还在线
+                    ptr->async_send(forward_msg);
+                }
+            }
+        }
+    }
 }
 
 void TcpServer::forward_message_cek(std::shared_ptr<ClientSession> sender)
