@@ -4,6 +4,7 @@
 #include <boost/asio/error.hpp>
 #include <iostream>
 #include "tiantonginfo.h"
+#include "logger.h"
 
 using namespace std;
 using namespace boost;
@@ -188,30 +189,36 @@ void TcpServer::run() {
                 asio::ip::address::from_string(ENTH0_ADDR), 
                 ENTH0_PORT
             );
-            std::cout << "[Thread " << std::this_thread::get_id();
-            cout << "使用地址: " << ENTH0_ADDR << ", 端口: " << ENTH0_PORT << endl;
+            //std::cout << "[Thread " << std::this_thread::get_id();
+            //cout << "使用地址: " << ENTH0_ADDR << ", 端口: " << ENTH0_PORT << endl;
+            LOG_INFO << "使用地址: " << ENTH0_ADDR << ", 端口: " << ENTH0_PORT;
         }
         catch(const std::exception& e)
         {
-            std::cerr << "endpoint初始化失败: " << e.what() << '\n';
+            //std::cerr << "endpoint初始化失败: " << e.what() << '\n';
+            LOG_ERROR << "endpoint初始化失败: " << e.what();
         }
         
         // 绑定端口并开始监听
         acceptor = boost::make_shared<tcp::acceptor>(*io_context, endpoint);
-        std::cout << "Server started on port " << ENTH0_PORT << std::endl;
-        std::cout << "Max clients: " << MAX_CLIENTS << ", Thread pool size: " << THREAD_POOL_SIZE << std::endl;
+        // std::cout << "Server started on port " << ENTH0_PORT << std::endl;
+        // std::cout << "Max clients: " << MAX_CLIENTS << ", Thread pool size: " << THREAD_POOL_SIZE << std::endl;
+        LOG_INFO << "Server started on port " << ENTH0_PORT;
+        LOG_INFO << "Max clients: " << MAX_CLIENTS << ", Thread pool size: " << THREAD_POOL_SIZE;
         // acceptor->set_option(tcp::acceptor::reuse_address(true));
         // 设置端口复用
         boost::system::error_code ec;
         acceptor->set_option(tcp::acceptor::reuse_address(true), ec);
         if (ec) {
-            std::cerr << "设置端口复用失败: " << ec.message() << std::endl;
+            //std::cerr << "设置端口复用失败: " << ec.message() << std::endl;
+            LOG_ERROR << "设置端口复用失败: " << ec.message();
             return;
         }
         // 开始监听
         acceptor->listen(MAX_LISTENERS, ec);
         if (ec) {
-            std::cerr << "监听失败: " << ec.message() << std::endl;
+            //std::cerr << "监听失败: " << ec.message() << std::endl;
+            LOG_ERROR << "监听失败: " << ec.message();
             return;
         }
         // acceptor->bind(endpoint);
@@ -223,9 +230,11 @@ void TcpServer::run() {
                 t.join();
             }
         }
-        std::cout << "Server stopped" << std::endl;
+        //std::cout << "Server stopped" << std::endl;
+        LOG_INFO << "Server stopped";
     } catch (const std::exception& e) {
-        std::cerr << "Server error: " << e.what() << std::endl;
+        //std::cerr << "Server error: " << e.what() << std::endl;
+        LOG_ERROR << "Server error: " << e.what();
     }
 }
 
@@ -234,11 +243,18 @@ void TcpServer::stop() {
     {
         mqtt_client->stop();
     }
+    
+    clients_.clear();
+    group_clients_.clear();
+    //这时如果io_context->stop(), 那么mqtt的async_disconnect函数会异常，导致不打印析构函数中的内容
+    while(mqtt_client->is_connected()); //等待mqtt断开连接
+
     if(io_context)
-    {
+    {   
+        mqtt_client = nullptr;
         io_context->stop();
     }
-    mqtt_client = nullptr;
+    
 }
 
 TianTongDevice::DeviceType TcpServer::get_device_type_form_topic(mqtt::buffer& topic)
@@ -265,7 +281,8 @@ int TcpServer::get_group_id_from_topic(mqtt::buffer &topic)
     size_t last_slash_pos = topic_str.rfind('/');
     if(last_slash_pos == std::string::npos || last_slash_pos == topic_str.size() - 1)
     {
-        std::cout << "Get group id error : Invalid topic format" << std::endl;
+        //std::cout << "Get group id error : Invalid topic format" << std::endl;
+        LOG_WARN << "Get group id error : Invalid topic format";
         return -1;
     }
     std::string num_str = topic_str.substr(last_slash_pos + 1);
@@ -288,13 +305,18 @@ void TcpServer::do_accept(acceptor_ptr acceptor) {
         [this, acceptor, client](const boost::system::error_code& ec) {
             if (!ec) {
                 // 检查连接数限制
-                boost::shared_lock<boost::shared_mutex>reader_lock(clients_mutex_);
-                bool server_full = clients_.size() >= MAX_CLIENTS;
+                bool server_full;
+                {
+                    boost::shared_lock<boost::shared_mutex>reader_lock(clients_mutex_);
+                    server_full = clients_.size() >= MAX_CLIENTS;
+                }
+                
                 if (server_full) {
                     boost::system::error_code ec_close;
                     client->socket()->shutdown(tcp::socket::shutdown_both, ec_close);
                     client->socket()->close(ec_close);
-                    std::cout << "Rejected new client: server is full" << std::endl;
+                    //std::cout << "Rejected new client: server is full" << std::endl;
+                    LOG_WARN << "Rejected new client: server is full";
                 } else {
                     client->start();
                 }
@@ -323,7 +345,9 @@ void TcpServer::add_authenticated_client(std::shared_ptr<ClientSession> client)
     clients_.insert(client);
     for(size_t i = group.find_first(); i != group.npos; i = group.find_next(i))
     {
+        //每次都要创建映射
         group_clients_[i][device_type].insert(client);
+        //选获取引用，减少查找次数
     }
     
 }
@@ -375,7 +399,7 @@ void TcpServer::remove_client(std::shared_ptr<ClientSession> client) {
 
 void TcpServer::forward_message(std::shared_ptr<ClientSession> sender, const std::string& message)
 {
-    boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_);
+    
     GroupBits group = sender->get_group();
     auto sender_type = sender->get_device_type();
     sender->async_send("raden");
@@ -383,12 +407,14 @@ void TcpServer::forward_message(std::shared_ptr<ClientSession> sender, const std
     string forward_msg = "[From " + sender->get_device_type_str() + "] " + message;
     auto msg_ptr = std::make_shared<std::string>(forward_msg);
     // 查找同分组的所有设备类型
+    boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_);
     for(int i = group.find_first(); i != group.npos; i = group.find_next(i))
     {
         auto group_it = group_clients_.find(i);
         if (group_it == group_clients_.end()) {
-            std::cout << "No clients in group: " << i << std::endl;
-            return;
+            //std::cout << "No clients in group: " << i << std::endl;
+            LOG_NOTICE << "No clients in group: " << i;
+            continue;
         }
         // 遍历同分组的所有不同设备类型
         for (const auto& [device_type, clients] : group_it->second) {
@@ -401,30 +427,48 @@ void TcpServer::forward_message(std::shared_ptr<ClientSession> sender, const std
             }
         }
     }
+}
 
-    
-
-    // // 遍历同分组的所有不同设备类型
-    // for (const auto& [device_type, clients] : group_it->second) {
-    //     if (device_type != sender_type) { // 排除发送者自身类型
-    //         for (const auto& client : clients) {
-    //             if (auto ptr = client.lock()) { // 检查客户端是否还在线
-    //                 ptr->async_send(forward_msg);
-    //             }
-    //         }
+void TcpServer::forward_message_to_mqtt(std::shared_ptr<ClientSession> sender, const std::string &message)
+{
+    //boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_);
+    std::vector<std::string> topic_parts;
+    GroupBits groupIdParts = sender->get_group();
+    //接收到客户端消息并给予回复
+    sender->async_send("raden");
+    // for (size_t i = 0; i < groupIdParts.size(); ++i) {
+    //     if (groupIdParts.test(i)) {
+    //         std::string topic = PUB_TOPIC + sender->get_device_type_str() + "/" + std::to_string(i + 1);
+    //         mqtt_client->send_message(topic, message);
     //     }
     // }
+    for(size_t i = groupIdParts.find_first(); i != groupIdParts.npos; i = groupIdParts.find_next(i))
+    {
+        int groupType = sender->get_device_type();
+        if(groupType == -1)
+        {
+            continue;
+        }
+        std::string topic = PUB_TOPIC + std::to_string((groupType + 1) % 2 ) + "/" + std::to_string(i + 1);
+        //std::cout << "Publishing to topic: " << topic << std::endl;
+        LOG_DEBUG << "Publishing to topic: " << topic;
+        mqtt_client->send_message(topic, message);
+    }
+    
 }
 
 void TcpServer::forward_mqtt_message(mqtt::buffer topic, mqtt::buffer message)
 {
     boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_);
-    std::string forward_msg = "[From MQTT] " + std::string(message.data(), message.size());
+    std::string data = std::string(message.data(), message.size());
+    std::string forward_msg = "[From MQTT] " + data;
+    LOG_INFO << "[From MQTT] Binary message: (" + to_hex_string(data) + ")";
     TianTongDevice::DeviceType sender_type = get_device_type_form_topic(topic);
     int groupID = get_group_id_from_topic(topic);
     auto group_it = group_clients_.find(groupID - 1);
     if (group_it == group_clients_.end()) {
-        std::cout << "No clients in group: " << groupID << std::endl;
+        //std::cout << "No clients in group: " << groupID << std::endl;
+        LOG_NOTICE << "No clients in group: " << groupID;
         return;
     }
     // 遍历同分组的所有不同设备类型

@@ -65,6 +65,8 @@ private:
     mutable boost::shared_mutex clients_mutex_;            // 保护客户端集合的读写锁
     std::shared_ptr<MqttAsyncClient> mqtt_client;
 
+    
+
     // 接受新连接
     void accept_new_connection();
     //处理客户端消息
@@ -98,6 +100,7 @@ public:
     void remove_client(std::shared_ptr<ClientSession> client);
     void tcp_server();
     void forward_message(std::shared_ptr<ClientSession> sender, const std::string& message);
+    void forward_message_to_mqtt(std::shared_ptr<ClientSession> sender, const std::string& message);
     void forward_mqtt_message(mqtt::buffer topic, mqtt::buffer message);
     void forward_message_cek(std::shared_ptr<ClientSession> sender);
 };

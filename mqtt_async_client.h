@@ -22,9 +22,11 @@ public:
 
     // 启动客户端（异步连接）
     void start();
+    // reconnect 重新连接
+    void reconnect();
     void send_message(const std::string& topic, const std::string& message);
     void stop();
-
+    bool is_connected() const;
 private:
     // 绑定所有回调（异步客户端支持）
     void bind_callbacks();
@@ -33,6 +35,7 @@ private:
     boost::asio::io_context& ioc_;
     MqttAsyncClientV311 client_;
     std::string broker_;
+    
     int port_;
     bool is_connected_ = false;
 };

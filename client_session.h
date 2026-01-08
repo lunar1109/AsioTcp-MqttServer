@@ -7,6 +7,8 @@
 #include "tiantonginfo.h"
 #include <boost/make_shared.hpp>
 #include "tcp_server.h"
+#include "logger.h"
+
 using namespace boost::asio;
 
 // 客户端配置参数
@@ -23,24 +25,32 @@ class ClientSession : public std::enable_shared_from_this<ClientSession> {
         }
     
         ~ClientSession() {
-            if(mDevice.mDeviceSocket->is_open())
+            if(!is_closing_.exchange(true))
             {
-                boost::system::error_code ec;
-                auto endpoint = mDevice.mDeviceSocket->remote_endpoint(ec);
-                if(!ec)
+                if(mDevice.mDeviceSocket->is_open())
                 {
-                    std::cout << "Client disconnected: " << endpoint << std::endl;
+                    boost::system::error_code ec;
+                    auto endpoint = mDevice.mDeviceSocket->remote_endpoint(ec);
+                    mDevice.mDeviceSocket->close(ec);
+                    if(!ec)
+                    {
+                        LOG_INFO << "Client disconnected: " << endpoint;
+                        //std::cout << "~Client disconnected: " << endpoint << std::endl;
+                    }else
+                    {
+                        LOG_ERROR << "Client disconnected error: " << ec.message();
+                        //std::cerr << "~Client disconnected error: " << ec.message() << std::endl;
+                    }
+                    //std::cout << "Client disconnected: " << mDevice.mDeviceSocket->remote_endpoint() << std::endl;
                 }else
                 {
-                    std::cerr << "Client disconnected error: " << ec.message() << std::endl;
+                    LOG_INFO << "~Client already disconnect, Client dispearted: " ;
+                    //std::cout << "~Client dispearted: " << std::endl;
                 }
-                //std::cout << "Client disconnected: " << mDevice.mDeviceSocket->remote_endpoint() << std::endl;
-            }else
-            {
-                std::cout << "Client dispearted: " << std::endl;
+                
+                
             }
             
-                    //   << " (Group: " << self->mDevice.mGroupID << ", Type: " << device_type_ << ")" 
         }
     
         socket_ptr socket() { return mDevice.mDeviceSocket; }
@@ -62,6 +72,7 @@ class ClientSession : public std::enable_shared_from_this<ClientSession> {
     
         // 异步发送消息
         void async_send(const std::string& message);
+        
     
     private:
         // 异步读取数据
@@ -81,6 +92,7 @@ class ClientSession : public std::enable_shared_from_this<ClientSession> {
         void stop_process_received_data_timeout_timer();
         void handle_timeout_exception();
     
+        //std::string to_hex_string(const std::string& data);
     private:
         enum class ProtocolType : uint8_t {
             INFO = 0,
@@ -94,6 +106,7 @@ class ClientSession : public std::enable_shared_from_this<ClientSession> {
         
         mutable boost::shared_mutex mutex_;     // 保护客户端信息的读写锁
         boost::mutex write_mutex_;              // 保护写队列的互斥锁
+        boost::mutex process_mutex_;            // 保护处理数据的互斥锁
         std::deque<std::string> write_queue_;   // 写消息队列（防止并发写入冲突）
         std::string received_buffer_;          // 读缓冲区
 
@@ -102,4 +115,6 @@ class ClientSession : public std::enable_shared_from_this<ClientSession> {
 
         int error_count_ = 0;
         const int MAX_ERROR_COUNT = 10;
+
+        std::atomic<bool> is_closing_{false};  // 添加原子状态标记
     };

@@ -2,8 +2,23 @@
 
 # 基础配置
 CXX = /usr/bin/g++
-CXXFLAGS = -std=c++17 -g
-LDFLAGS = -lboost_system -pthread -lboost_thread
+BOOST_ROOT = /usr/local
+CXXFLAGS = -std=c++17 -g -fPIC \
+           -I$(BOOST_ROOT)/include \
+           -DBOOST_LOG_DYN_LINK \
+           -DBOOST_LOG_USE_NATIVE_SYSLOG \
+		   -DBOOST_THREAD_VERSION=5  # 适配多线程版本
+# 关键修改：库顺序 + 运行时路径
+LDFLAGS = -L$(BOOST_ROOT)/lib \
+          -Wl,-rpath=$(BOOST_ROOT)/lib \
+          -pthread \
+          -lboost_system \
+          -lboost_thread \
+          -lboost_date_time \
+          -lboost_filesystem \
+          -lboost_atomic \
+          -lboost_log \
+          -lboost_log_setup  # 必须在最后
 SRC_FILES = $(wildcard *.cpp)
 OBJ_FILES = $(patsubst %.cpp, %.o, $(SRC_FILES))
 DEP_FILES = $(patsubst %.cpp, %.d, $(SRC_FILES))

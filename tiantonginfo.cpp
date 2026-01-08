@@ -1,6 +1,7 @@
 #include "tiantonginfo.h"
 #include <iostream>
 #include <sstream>
+#include "logger.h"
 
 using namespace boost::asio;
 using namespace boost::asio::ip;
@@ -49,7 +50,8 @@ bool TianTongDevice::parseCmdAndUpdateGroups(const std::string& cmd) {
 
     // 指令格式校验：至少包含1个设备类型（可无分组段，即仅更新设备类型）
     if (tokens.empty()) {
-        std::cerr << "指令格式错误！至少需包含设备类型" << std::endl;
+        //std::cerr << "指令格式错误！至少需包含设备类型" << std::endl;
+        LOG_WARN << "指令格式错误！至少需包含设备类型" << std::endl;
         return false;
     }
 
@@ -59,7 +61,8 @@ bool TianTongDevice::parseCmdAndUpdateGroups(const std::string& cmd) {
         mDeviceType = (type_val == 0) ? WATER_SURFACE : 
                       (type_val == 1) ? UNDERWATER : UNKNOWN;
     } catch (...) {
-        std::cerr << "设备类型解析错误！" << std::endl;
+        //std::cerr << "设备类型解析错误！" << std::endl;
+        LOG_WARN << "设备类型解析错误！" << std::endl;
         return false;
     }
 
@@ -73,13 +76,15 @@ bool TianTongDevice::parseCmdAndUpdateGroups(const std::string& cmd) {
     for (size_t seg_idx = 0; seg_idx < valid_seg_count; ++seg_idx) {
         // 只处理0~7的段索引（超出8个的分组段字段忽略，避免越界）
         if (seg_idx >= TOTAL_SEGMENTS) {
-            std::cerr << "警告：分组段索引" << seg_idx << "超出范围（0~7），忽略该字段" << std::endl;
+            //std::cerr << "警告：分组段索引" << seg_idx << "超出范围（0~7），忽略该字段" << std::endl;
+            LOG_WARN << "分组段索引" << seg_idx << "超出范围（0~7），忽略该字段" << std::endl;
             continue;
         }
         const std::string& seg_val_str = tokens[seg_idx + 1];
         // 调用updateGroupSegment更新单个段（失败时仅打印错误，不影响其他段）
         if (!updateGroupSegment(seg_idx, seg_val_str)) {
-            std::cerr << "警告：分组段" << seg_idx << "更新失败，保持原有值" << std::endl;
+            //std::cerr << "警告：分组段" << seg_idx << "更新失败，保持原有值" << std::endl;
+            LOG_WARN << "分组段索引" << seg_idx << "更新失败，保持原有值" << std::endl;
         }
     }
     mIsAuthenticated = true;
@@ -90,7 +95,8 @@ bool TianTongDevice::parseCmdAndUpdateGroups(const std::string& cmd) {
 // 输入：seg_idx（段索引0~7）、seg_val_str（该段的十进制值字符串）
 bool TianTongDevice::updateGroupSegment(size_t seg_idx, const std::string& seg_val_str) {
     if (seg_idx >= TOTAL_SEGMENTS) {
-        std::cerr << "段索引错误！仅支持0~7" << std::endl;
+        //std::cerr << "段索引错误！仅支持0~7" << std::endl;
+        LOG_WARN << "段索引错误！仅支持0~7" << std::endl;
         return false;
     }
 
@@ -103,7 +109,8 @@ bool TianTongDevice::updateGroupSegment(size_t seg_idx, const std::string& seg_v
         // 若输入值超出32位（理论上指令应传入32位内值，此处兼容处理）
         seg_bits = string_to_dynamic_bitset(seg_val_str, SEGMENT_BITS);
     } catch (...) {
-        std::cerr << "分组段值解析错误！seg_idx=" << seg_idx << ", val=" << seg_val_str << std::endl;
+        //std::cerr << "分组段值解析错误！seg_idx=" << seg_idx << ", val=" << seg_val_str << std::endl;
+        LOG_WARN << "分组段值解析错误！seg_idx=" << seg_idx << ", val=" << seg_val_str << std::endl;
         return false;
     }
 
@@ -147,7 +154,8 @@ void TianTongDevice::leaveGroup(uint8_t group_id) {
 
     // 打印所有分组段的当前值（调试用）
 void TianTongDevice::printGroupSegments() const {
-    std::cout << "当前分组段值（段0~段7，对应分组0~31、32~63、...、224~255）：" << std::endl;
+    //std::cout << "当前分组段值（段0~段7，对应分组0~31、32~63、...、224~255）：" << std::endl;
+    LOG_INFO << "当前分组段值（段0~段7，对应分组0~31、32~63、...、224~255）：" << std::endl;
     for (size_t seg_idx = 0; seg_idx < TOTAL_SEGMENTS; ++seg_idx) {
         uint32_t seg_val = 0;
         size_t start_bit = seg_idx * SEGMENT_BITS;
@@ -157,7 +165,8 @@ void TianTongDevice::printGroupSegments() const {
                 seg_val |= (1U << i);
             }
         }
-        std::cout << "段" << seg_idx << "：" << seg_val << "（分组" << start_bit << "~" << (start_bit+31) << "）" << std::endl;
+        //std::cout << "段" << seg_idx << "：" << seg_val << "（分组" << start_bit << "~" << (start_bit+31) << "）" << std::endl;
+        LOG_INFO << "段" << seg_idx << "：" << seg_val << "（分组" << start_bit << "~" << (start_bit+31) << "）" << std::endl;
     }
 }
 
@@ -201,22 +210,34 @@ void TianTongDevice::printAllJoinedGroups() const
             device_type = "未知";
             break;
     }
-    std::cout << "设备类型：" << device_type << std::endl;
-    std::cout << "所有已加入的分组: ";
+    // std::cout << "设备类型：" << device_type << std::endl;
+    // std::cout << "所有已加入的分组: ";
+    LOG_INFO << "设备类型：" << device_type << std::endl;
+    //LOG_INFO << "所有已加入的分组: ";
     bool has_groups = false;
-    
+    std::ostringstream oss;
+
     for (size_t i = 0; i < mGroupID.size(); ++i) {
         if (mGroupID.test(i)) {
             if (has_groups) {
-                std::cout << ", ";
+                oss << ", ";  // 添加分隔符
             }
-            std::cout << i + 1;
+            oss << (i + 1);   // 输出分组号（从1开始）
             has_groups = true;
         }
     }
+    // 构建完整日志消息并输出
+    std::string groups_str = has_groups ? oss.str() : "无";
+    LOG_INFO << "设备类型：" << device_type << "，所有已加入的分组: " << groups_str;
+    // for (size_t i = 0; i < mGroupID.size(); ++i) {
+    //     if (mGroupID.test(i)) {
+    //         if (has_groups) {
+    //             std::cout << ", ";
+    //         }
+    //         std::cout << i + 1;
+    //         has_groups = true;
+    //     }
+    // }
     
-    if (!has_groups) {
-        std::cout << "无";
-    }
-    std::cout << std::endl;
+    //std::cout << std::endl;
 }

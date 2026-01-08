@@ -1,0 +1,20 @@
+{
+    "configurations": [
+        {
+            "name": "Linux",
+            "includePath": [
+                "${workspaceFolder}/**",
+                "/usr/local/include/",
+                "/usr/include/c++/7.5.0/**",
+                "/usr/include/",
+                //"/usr/include/x86_64-linux-gnu/c++/7.5.0/**"
+                "/usr/include/c++/7.5.0/bits/**"
+            ],
+            "defines": [],
+            "cStandard": "c11",
+            "cppStandard": "gnu++14",
+            "intelliSenseMode": "linux-gcc-x64"
+        }
+    ],
+    "version": 4
+}

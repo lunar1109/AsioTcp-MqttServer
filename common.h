@@ -14,7 +14,7 @@
 #include <boost/enable_shared_from_this.hpp>
 
 // 版本信息
-#define SERVER_VERSION "Server Version ：TianTongServerAsio-V1.0.4"
+#define SERVER_VERSION "Server Version ：TianTongServerAsio-V1.0.5"
 
 //公共宏定义
 #define BUFFER_SIZE 1024
@@ -29,7 +29,7 @@
 #define CLIENTID    ("TJUAsyncClient256")
 //#define PUB_TOPIC   "hzztest/send"
 //#define SUB_TOPIC   "hzztest/recv"
-#define PUB_TOPIC     ("zx/2105/1")
+#define PUB_TOPIC     ("zx/2105/1/")
 #define SUB_TOPIC     ("zx/2105/1/#")
 //#define QOS         1
 #define MQTT_KEEPALIVE_TIME     (60)
@@ -98,6 +98,25 @@ struct shared_buffer {
     const char* data() const { return buffer.get(); }
     size_t length() const { return size; }
 };
+
+inline std::string to_hex_string(const std::string &data)
+{
+    std::string result;
+    result.reserve(data.length() * 3); // 预留空间，每个字节最多3个字符(XX_)
+    
+    for (unsigned char c : data) {
+        char hex[4];
+        snprintf(hex, sizeof(hex), "%02X ", c);
+        result += hex;
+    }
+    
+    // 移除末尾多余的空格
+    if (!result.empty()) {
+        result.pop_back();
+    }
+    
+    return result;
+}
 
 // TianTongDevice Client info
 
