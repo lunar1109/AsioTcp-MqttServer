@@ -14,6 +14,7 @@ LDFLAGS = -L$(BOOST_ROOT)/lib \
           -pthread \
           -lboost_system \
           -lboost_thread \
+		  -lboost_chrono \
           -lboost_date_time \
           -lboost_filesystem \
           -lboost_atomic \

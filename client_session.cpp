@@ -44,20 +44,34 @@ void ClientSession::start() {
 
 // 设置客户端分组和设备类型（认证后调用）
 bool ClientSession::set_info(const std::string& cmd) {
-    boost::unique_lock<boost::shared_mutex>write_lock(mutex_);
+    boost::unique_lock<boost::shared_mutex>write_lock(mutex_, LOCK_TIMEOUT);
+	if(!write_lock.owns_lock())
+	{
+		LOG_ERROR << "设置客户端分组和设备类型，获取锁超时";
+		return false;
+	}
     return mDevice.parseCmdAndUpdateGroups(cmd);
 }
 
 // 获取客户端信息
 GroupBits ClientSession::get_group() const {
-    boost::shared_lock<boost::shared_mutex>read_lock(mutex_);
-   
+    boost::shared_lock<boost::shared_mutex>read_lock(mutex_, LOCK_TIMEOUT);
+	if (!read_lock.owns_lock())
+	{
+		LOG_ERROR << "获取客户端分组和设备类型，获取锁超时";
+		return GroupBits();
+	}
     return mDevice.mGroupID;
 }
 
 std::string ClientSession::get_group_str() const
 {
-    boost::shared_lock<boost::shared_mutex>read_lock(mutex_);
+    boost::shared_lock<boost::shared_mutex>read_lock(mutex_, LOCK_TIMEOUT);
+	if (!read_lock.owns_lock())
+	{
+		LOG_ERROR << "获取客户端分组和设备类型 STR，获取锁超时";
+		return "";
+	}
     std::ostringstream oss;
     oss << "Groups:";
     bool first = true;
@@ -74,13 +88,23 @@ std::string ClientSession::get_group_str() const
 }
 
 TianTongDevice::DeviceType ClientSession::get_device_type() const {
-    boost::shared_lock<boost::shared_mutex>read_lock(mutex_);
+    boost::shared_lock<boost::shared_mutex>read_lock(mutex_, LOCK_TIMEOUT);
+	if (!read_lock.owns_lock())
+	{
+		LOG_ERROR << "获取设备类型，获取锁超时";
+		return TianTongDevice::DeviceType::UNKNOWN;
+	}
     return mDevice.mDeviceType;
 }
 
 std::string ClientSession::get_device_type_str() const
 {
-    boost::shared_lock<boost::shared_mutex>read_lock(mutex_);
+    boost::shared_lock<boost::shared_mutex>read_lock(mutex_, LOCK_TIMEOUT);
+	if (!read_lock.owns_lock())
+	{
+		LOG_ERROR << "获取设备类型 STR，获取锁超时";
+		return "";
+	}
     std::ostringstream oss;
     oss << "Device Type: ";
     switch (mDevice.mDeviceType)
@@ -99,21 +123,45 @@ std::string ClientSession::get_device_type_str() const
 }
 
 bool ClientSession::is_authenticated() const {
-    boost::shared_lock<boost::shared_mutex>read_lock(mutex_);
+    boost::shared_lock<boost::shared_mutex>read_lock(mutex_, LOCK_TIMEOUT);
+	if (!read_lock.owns_lock())
+	{
+		LOG_ERROR << "获取认证状态，获取锁超时";
+		return false;
+	}
     return mDevice.isAuthenticated();
 }
 
 // 异步发送消息
 void ClientSession::async_send(const std::string& message) {
     mIoContext.post([self = shared_from_this(), message]() {
-        boost::unique_lock<boost::mutex>lock(self->write_mutex_);
-        bool write_in_progress = !self->write_queue_.empty();
-        self->write_queue_.push_back(message);
-        lock.unlock();
+		bool write_in_progress = false;
+		{
+			boost::unique_lock<boost::timed_mutex>lock(self->write_mutex_, LOCK_TIMEOUT);
+			if(!lock.owns_lock())
+			{
+				LOG_ERROR << "发送消息，获取锁超时";
+				return;
+			}
+			
+        	write_in_progress = !self->write_queue_.empty();
+        	self->write_queue_.push_back(message);
+		}
+        
         if (!write_in_progress) {
             self->do_write();
         }
     });
+}
+
+void ClientSession::close_async_operation()
+{
+    boost::system::error_code ignored_ec;
+    if(socket())
+    {
+        socket()->close(ignored_ec);
+    }
+    
 }
 
 // 异步读取数据
@@ -136,7 +184,12 @@ void ClientSession::do_read() {
             start_process_received_data_timeout_timer();
             // 代码块 限定锁的生命周期
             {
-                boost::unique_lock<boost::mutex> write_lock(process_mutex_);
+                boost::unique_lock<boost::timed_mutex> write_lock(process_mutex_, LOCK_TIMEOUT);
+				if (!write_lock.owns_lock())
+				{
+					LOG_ERROR << "append接收到的数据，获取锁超时";
+					return;
+				}
                 received_buffer_.append(message);
             }
             
@@ -173,7 +226,12 @@ void ClientSession::handle_authentication(const std::string& auth_msg) {
         }
         //代码块 限定锁的生命周期
         {
-            boost::shared_lock<boost::shared_mutex>read_lock(mutex_);
+            boost::shared_lock<boost::shared_mutex>read_lock(mutex_, LOCK_TIMEOUT);
+			if (!read_lock.owns_lock())
+			{
+				LOG_ERROR << "处理认证消息，获取锁超时";
+				return;
+			}
             mDevice.printAllJoinedGroups();
         }
         
@@ -188,24 +246,52 @@ void ClientSession::do_write()
 {
     auto self = shared_from_this();
     auto buffer_ = boost::make_shared<shared_buffer>(BUFFER_SIZE, true);
-    //该锁用于锁定async_write访问的write_queue
-    boost::unique_lock<boost::mutex>lock(write_mutex_);
-    async_write(
-        *(mDevice.mDeviceSocket),
-        buffer(write_queue_.front().data(), write_queue_.front().size()),
-        [this, self](const boost::system::error_code& ec, size_t /*bytes_transferred*/) {
-            if (!ec) {
-                boost::unique_lock<boost::mutex>lock(write_mutex_);
-                write_queue_.pop_front();
-                if (!write_queue_.empty()) {
-                    do_write();
-                }
-            } else {
-                // 写入失败，关闭连接
-                TcpServer::get_instance().remove_client(shared_from_this());
+    // 步骤1：加锁取出要发送的数据（仅在取数据时加锁，立即释放）
+    std::string data_to_send;
+    try{
+        {
+            boost::unique_lock<boost::timed_mutex> write_lock(write_mutex_, LOCK_TIMEOUT);
+            if (!write_lock.owns_lock())
+            {
+                LOG_ERROR << "取出要发送的数据，获取锁超时";
+                return;
             }
+            if (write_queue_.empty()) { // 空队列，重置标记后返回
+                return;
+            }
+            data_to_send = write_queue_.front(); // 拷贝数据到局部变量
+            // 注意：此时不pop_front！要等发送成功后再pop，避免发送失败时数据丢失
         }
-    );
+        async_write(
+            *(mDevice.mDeviceSocket),
+            buffer(data_to_send),
+            [this, self](const boost::system::error_code& ec, size_t /*bytes_transferred*/) {
+                bool need_continue = false;
+                if (mDevice.mDeviceSocket->is_open()) {
+                    if (!ec) {
+                        {
+                            boost::unique_lock<boost::timed_mutex>lock(write_mutex_, LOCK_TIMEOUT);
+                            if (!lock.owns_lock()) {
+                                LOG_ERROR << "异步发送数据，获取锁超时";
+                                return;
+                            }
+                            write_queue_.pop_front();
+                            need_continue = !write_queue_.empty();
+                        }
+                        
+                        if (need_continue) {
+                            do_write();
+                        }
+                    } else {
+                        TcpServer::get_instance().remove_client(self);
+                    }
+                }
+            }
+        );
+    }catch (const std::exception& e)
+    {
+        LOG_ERROR << "Exception in do_write method" << e.what();
+    }
 }
 
 void ClientSession::process_received_data()
@@ -223,9 +309,13 @@ void ClientSession::process_received_data()
     bool need_close_conn = false;                                     // 是否需要关闭连接
     bool need_stop_timer = false;                                     // 是否需要停止超时定时器
 
-    { // 代码块限定lock_guard生命周期，自动解锁
-        boost::lock_guard<boost::mutex> lock(process_mutex_); // 独占锁保护共享资源
-
+    { // unique_lock
+        boost::unique_lock<boost::timed_mutex> lock(process_mutex_, LOCK_TIMEOUT); // 独占锁保护共享资源
+		if (!lock.owns_lock())
+		{
+			LOG_ERROR << "处理接收到的数据，获取锁超时";
+			return;
+		}
         // 1. 解析接收缓冲区（全程在锁内，避免和do_read的append竞态）
         while (!received_buffer_.empty()) {
             size_t message_length = 0;
@@ -483,7 +573,13 @@ void ClientSession::handle_timeout_exception()
 {
     LOG_NOTICE << "Timeout exception: " << std::endl;
     //std::cout << "Timeout exception: " << std::endl;
-    boost::unique_lock<boost::mutex> write_lock(process_mutex_);
+    boost::unique_lock<boost::timed_mutex> write_lock(process_mutex_, LOCK_TIMEOUT);
+	if (!write_lock.owns_lock())
+	{
+		LOG_ERROR << "Timeout exception: Failed to lock mutex" << std::endl;
+		return;
+	}
+	
     received_buffer_.clear();
 }
 

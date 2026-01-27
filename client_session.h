@@ -27,26 +27,26 @@ class ClientSession : public std::enable_shared_from_this<ClientSession> {
         ~ClientSession() {
             if(!is_closing_.exchange(true))
             {
-                if(mDevice.mDeviceSocket->is_open())
-                {
-                    boost::system::error_code ec;
-                    auto endpoint = mDevice.mDeviceSocket->remote_endpoint(ec);
-                    mDevice.mDeviceSocket->close(ec);
-                    if(!ec)
-                    {
-                        LOG_INFO << "Client disconnected: " << endpoint;
-                        //std::cout << "~Client disconnected: " << endpoint << std::endl;
-                    }else
-                    {
-                        LOG_ERROR << "Client disconnected error: " << ec.message();
-                        //std::cerr << "~Client disconnected error: " << ec.message() << std::endl;
-                    }
-                    //std::cout << "Client disconnected: " << mDevice.mDeviceSocket->remote_endpoint() << std::endl;
-                }else
-                {
-                    LOG_INFO << "~Client already disconnect, Client dispearted: " ;
-                    //std::cout << "~Client dispearted: " << std::endl;
-                }
+				boost::unique_lock<boost::shared_mutex> lock(mutex_, boost::try_to_lock);
+				if (lock.owns_lock())
+				{
+					if(mDevice.mDeviceSocket && mDevice.mDeviceSocket->is_open())
+					{
+						boost::system::error_code ec;
+						auto endpoint = mDevice.mDeviceSocket->remote_endpoint(ec);
+						mDevice.mDeviceSocket->close(ec);
+						if(!ec)
+						{
+							LOG_INFO << "Client disconnected: " << endpoint;
+						}else
+						{
+							LOG_ERROR << "Client disconnected error: " << ec.message();
+						}
+					}
+				} else {
+				// 如果无法获取锁，说明其他线程正在使用，安全退出
+				LOG_WARN << "~Client session destruction interrupted by active operations";
+				}
                 
                 
             }
@@ -75,6 +75,8 @@ class ClientSession : public std::enable_shared_from_this<ClientSession> {
         
     
     private:
+
+        void close_async_operation();
         // 异步读取数据
         void do_read();
     
@@ -105,8 +107,8 @@ class ClientSession : public std::enable_shared_from_this<ClientSession> {
         io_context& mIoContext;
         
         mutable boost::shared_mutex mutex_;     // 保护客户端信息的读写锁
-        boost::mutex write_mutex_;              // 保护写队列的互斥锁
-        boost::mutex process_mutex_;            // 保护处理数据的互斥锁
+        boost::timed_mutex write_mutex_;              // 保护写队列的互斥锁
+        boost::timed_mutex process_mutex_;            // 保护处理数据的互斥锁
         std::deque<std::string> write_queue_;   // 写消息队列（防止并发写入冲突）
         std::string received_buffer_;          // 读缓冲区
 
@@ -117,4 +119,6 @@ class ClientSession : public std::enable_shared_from_this<ClientSession> {
         const int MAX_ERROR_COUNT = 10;
 
         std::atomic<bool> is_closing_{false};  // 添加原子状态标记
+
+		static constexpr auto LOCK_TIMEOUT = boost::chrono::milliseconds(1000); // 1秒超时
     };

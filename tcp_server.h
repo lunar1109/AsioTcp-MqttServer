@@ -64,6 +64,7 @@ private:
     std::unordered_map<int, std::unordered_map<TianTongDevice::DeviceType, std::unordered_set<std::weak_ptr<ClientSession>>>> group_clients_;
     mutable boost::shared_mutex clients_mutex_;            // 保护客户端集合的读写锁
     std::shared_ptr<MqttAsyncClient> mqtt_client;
+	static constexpr auto LOCK_TIMEOUT = boost::chrono::milliseconds(5000); // 5秒超时
 
     
 

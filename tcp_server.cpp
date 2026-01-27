@@ -307,7 +307,12 @@ void TcpServer::do_accept(acceptor_ptr acceptor) {
                 // 检查连接数限制
                 bool server_full;
                 {
-                    boost::shared_lock<boost::shared_mutex>reader_lock(clients_mutex_);
+                    boost::shared_lock<boost::shared_mutex>reader_lock(clients_mutex_,LOCK_TIMEOUT);
+					if(!reader_lock.owns_lock())
+					{
+						LOG_ERROR << "检查连接数，获取锁超时";
+						return;
+					}
                     server_full = clients_.size() >= MAX_CLIENTS;
                 }
                 
@@ -330,7 +335,12 @@ void TcpServer::do_accept(acceptor_ptr acceptor) {
 
 void TcpServer::add_authenticated_client(std::shared_ptr<ClientSession> client)
 {
-    boost::unique_lock<boost::shared_mutex> writer_lock(clients_mutex_);
+    boost::unique_lock<boost::shared_mutex> writer_lock(clients_mutex_, LOCK_TIMEOUT);
+	if(!writer_lock.owns_lock())
+	{
+		LOG_ERROR << "添加认证客户端，获取锁超时";
+		return;
+	}
     if (clients_.size() >= MAX_CLIENTS) {
         client->async_send("Server is full: max clients=" + std::to_string(MAX_CLIENTS));
         boost::system::error_code ec;
@@ -354,7 +364,12 @@ void TcpServer::add_authenticated_client(std::shared_ptr<ClientSession> client)
 
     // 移除客户端
 void TcpServer::remove_client(std::shared_ptr<ClientSession> client) {
-    boost::unique_lock<boost::shared_mutex> writer_lock(clients_mutex_);
+    boost::unique_lock<boost::shared_mutex> writer_lock(clients_mutex_, LOCK_TIMEOUT);
+	if(!writer_lock.owns_lock())
+	{
+		LOG_ERROR << "移除客户端，获取锁超时";
+		return;
+	}
     if (!client->is_authenticated()) {
         return;
     }
@@ -407,7 +422,12 @@ void TcpServer::forward_message(std::shared_ptr<ClientSession> sender, const std
     string forward_msg = "[From " + sender->get_device_type_str() + "] " + message;
     auto msg_ptr = std::make_shared<std::string>(forward_msg);
     // 查找同分组的所有设备类型
-    boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_);
+    boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_, LOCK_TIMEOUT);
+	if(!reader_lock.owns_lock())
+	{
+		LOG_ERROR << "转发消息，获取锁超时";
+		return;
+	}
     for(int i = group.find_first(); i != group.npos; i = group.find_next(i))
     {
         auto group_it = group_clients_.find(i);
@@ -431,7 +451,6 @@ void TcpServer::forward_message(std::shared_ptr<ClientSession> sender, const std
 
 void TcpServer::forward_message_to_mqtt(std::shared_ptr<ClientSession> sender, const std::string &message)
 {
-    //boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_);
     std::vector<std::string> topic_parts;
     GroupBits groupIdParts = sender->get_group();
     //接收到客户端消息并给予回复
@@ -459,9 +478,14 @@ void TcpServer::forward_message_to_mqtt(std::shared_ptr<ClientSession> sender, c
 
 void TcpServer::forward_mqtt_message(mqtt::buffer topic, mqtt::buffer message)
 {
-    boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_);
+    boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_, LOCK_TIMEOUT);
+	if(!reader_lock.owns_lock())
+	{
+		LOG_ERROR << "转发MQTT消息，获取锁超时";
+		return;
+	}
     std::string data = std::string(message.data(), message.size());
-    std::string forward_msg = "[From MQTT] " + data;
+    //std::string forward_msg = "[From MQTT] " + data;
     LOG_INFO << "[From MQTT] Binary message: (" + to_hex_string(data) + ")";
     TianTongDevice::DeviceType sender_type = get_device_type_form_topic(topic);
     int groupID = get_group_id_from_topic(topic);
@@ -476,7 +500,7 @@ void TcpServer::forward_mqtt_message(mqtt::buffer topic, mqtt::buffer message)
         if (device_type != sender_type) { // 排除发送者自身类型
             for (const auto& client : clients) {
                 if (auto ptr = client.lock()) { // 检查客户端是否还在线
-                    ptr->async_send(forward_msg);
+                    ptr->async_send(data);
                 }
             }
         }
@@ -485,6 +509,11 @@ void TcpServer::forward_mqtt_message(mqtt::buffer topic, mqtt::buffer message)
 
 void TcpServer::forward_message_cek(std::shared_ptr<ClientSession> sender)
 {
-    boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_);
+    boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_, LOCK_TIMEOUT);
+	if(!reader_lock.owns_lock())
+	{
+		LOG_ERROR << "转发CEK消息，获取锁超时";
+		return;
+	}
     sender->async_send("CEK");
 }
