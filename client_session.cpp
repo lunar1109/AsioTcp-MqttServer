@@ -73,14 +73,14 @@ std::string ClientSession::get_group_str() const
 		return "";
 	}
     std::ostringstream oss;
-    oss << "Groups:";
+    //oss << "Groups:";
     bool first = true;
     for (size_t i = 0; i < mDevice.mGroupID.size(); ++i) {
         if (mDevice.mGroupID.test(i)) {
             if (!first) {
                 oss << ", ";
             }
-            oss << i;
+            oss << i + 1;
             first = false;
         }
     }
@@ -106,7 +106,7 @@ std::string ClientSession::get_device_type_str() const
 		return "";
 	}
     std::ostringstream oss;
-    oss << "Device Type: ";
+    //oss << "Device Type: ";
     switch (mDevice.mDeviceType)
     {
     case TianTongDevice::DeviceType::WATER_SURFACE:
@@ -359,6 +359,16 @@ void ClientSession::process_received_data()
                     error_count_++;
                     break;
                 }
+            }else if(received_buffer_.find("SHOW") == 0)
+            {
+                message_length = 4;
+                if (received_buffer_.length() >= message_length) {
+                    message = received_buffer_.substr(0, message_length);
+                    msg_type = ProtocolType::SHOW;
+                } else {
+                    error_count_++;
+                    break;
+                }
             } else {
                 received_buffer_.erase(0, 1); // 修改缓冲区，必须锁内
                 msg_type = ProtocolType::UNKNOWN;   
@@ -383,6 +393,7 @@ void ClientSession::process_received_data()
         current_error_count = error_count_; // 拷贝到临时变量
         if (current_error_count > MAX_ERROR_COUNT) {
             need_close_conn = true;
+            error_count_ = 0;
             received_buffer_.clear(); // 清空缓冲区，必须锁内
         }
 
@@ -417,6 +428,9 @@ void ClientSession::process_received_data()
             }
         } else if (msg_type == ProtocolType::CEK) {
             TcpServer::get_instance().forward_message_cek(shared_from_this());
+        } else if (msg_type == ProtocolType::SHOW)
+        {
+            TcpServer::get_instance().forwart_groups_message(shared_from_this());
         }
     }
 

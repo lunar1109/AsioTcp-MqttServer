@@ -6,7 +6,7 @@ void Logger::init()
     try{
         // 添加属性
         logging::add_common_attributes();
-        boost::filesystem::create_directory("logs");
+        boost::filesystem::create_directory("logs-11001");
         // 添加控制台输出
         logging::add_console_log(
             std::cout,
@@ -28,7 +28,7 @@ void Logger::init()
             //keywords::rotation_size = 10 * 1024 * 1024, // 10MB
             //keywords::min_free_space = 100 * 1024 * 1024,
             //以日期做区分
-            keywords::file_name = "logs/server_%Y%m%d.log",
+            keywords::file_name = "logs-11001/server_%Y%m%d.log",
             keywords::rotation_size = 50 * 1024 * 1024, // 50MB
             keywords::time_based_rotation = sinks::file::rotation_at_time_point(0, 0, 0),
             keywords::max_files = 10,       //限制日志文件数量

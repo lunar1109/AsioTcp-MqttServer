@@ -104,6 +104,7 @@ public:
     void forward_message_to_mqtt(std::shared_ptr<ClientSession> sender, const std::string& message);
     void forward_mqtt_message(mqtt::buffer topic, mqtt::buffer message);
     void forward_message_cek(std::shared_ptr<ClientSession> sender);
+    void forwart_groups_message(std::shared_ptr<ClientSession> sender);
 };
 
 #endif

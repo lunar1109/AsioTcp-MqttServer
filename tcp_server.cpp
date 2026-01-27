@@ -517,3 +517,23 @@ void TcpServer::forward_message_cek(std::shared_ptr<ClientSession> sender)
 	}
     sender->async_send("CEK");
 }
+
+void TcpServer::forwart_groups_message(std::shared_ptr<ClientSession> sender)
+{
+    boost::shared_lock<boost::shared_mutex> reader_lock(clients_mutex_, LOCK_TIMEOUT);
+	if(!reader_lock.owns_lock())
+	{
+		LOG_ERROR << "转发设备客户端消息，获取锁超时";
+		return;
+	}
+    std::ostringstream oss;
+    oss << "连接设备\t\t设备类型\t\t设备分组" << std::endl;
+    int index = 0;
+    for(const auto& client : clients_)
+    {
+        oss << "客户端[" << index << "]" << "\t\t" << client->get_device_type_str() << "\t\t" << client->get_group_str() << std::endl;
+        index++;
+    }
+    sender->async_send(oss.str());
+    //sender->async_send("CEK");
+}

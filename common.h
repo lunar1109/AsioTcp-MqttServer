@@ -14,7 +14,7 @@
 #include <boost/enable_shared_from_this.hpp>
 
 // 版本信息
-#define SERVER_VERSION "Server Version ：TianTongServerAsio-V1.0.5"
+#define SERVER_VERSION "Server Version ：TianTongServerAsio-V1.0.6"
 
 //公共宏定义
 #define BUFFER_SIZE 1024
