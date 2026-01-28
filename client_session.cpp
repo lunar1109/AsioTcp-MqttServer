@@ -211,6 +211,11 @@ void ClientSession::do_read() {
 
 // 处理认证消息
 void ClientSession::handle_authentication(const std::string& auth_msg) {
+    //在加入分组前判断是否已经认证，如果已经认证就先移除再加入
+    if(is_authenticated())
+    {
+        TcpServer::get_instance().remove_client(shared_from_this());
+    }
     if(set_info(auth_msg))
     {
         TcpServer::get_instance().add_authenticated_client(shared_from_this());
@@ -422,7 +427,7 @@ void ClientSession::process_received_data()
             std::string hex_str = to_hex_string(message);
             binary_data +=  "(Binary Hex: " + hex_str + ")";
             LOG_INFO << "Received binary data from " << endpoint_str << ": " << binary_data;
-            if(mDevice.isAuthenticated())
+            if(is_authenticated())
             {
                 TcpServer::get_instance().forward_message_to_mqtt(shared_from_this(), message);
             }

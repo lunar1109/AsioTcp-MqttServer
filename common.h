@@ -14,7 +14,7 @@
 #include <boost/enable_shared_from_this.hpp>
 
 // 版本信息
-#define SERVER_VERSION "Server Version ：TianTongServerAsio-V1.0.6"
+#define SERVER_VERSION "Server Version ：TianTongServerAsio-V1.0.7"
 
 //公共宏定义
 #define BUFFER_SIZE 1024
@@ -41,9 +41,13 @@
 /************************************************/
 //tcp服务器宏定义
 #define ENTH0_ADDR	"172.23.145.2"  // 设置IP地址，其他情况要使用ifconfig下面输出的网络地址
-#define ENTH0_PORT	11001
+#define ENTH0_PORT	(11001)
 #define MAX_LISTENERS 10
 /************************************************/
+//日志宏定义
+#define LOG_FILE_PATH ("logs-11001")
+#define LOG_FILE_NAME ("logs-11001/server_%Y%m%d.log")
+
 
 typedef boost::shared_ptr<boost::asio::io_context> io_context_ptr;
 typedef boost::shared_ptr<boost::asio::ip::tcp::acceptor> acceptor_ptr;

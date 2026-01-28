@@ -261,10 +261,10 @@ TianTongDevice::DeviceType TcpServer::get_device_type_form_topic(mqtt::buffer& t
 {
     if(topic.empty())
     return TianTongDevice::DeviceType::UNKNOWN;
-    if(topic.find("zx/2105/1/0") != 0)
+    if(topic.find("zx/2105/1/0") == 0)
     {
         return TianTongDevice::DeviceType::WATER_SURFACE;
-    }else if(topic.find("zx/2105/1/1") != 0)
+    }else if(topic.find("zx/2105/1/1") == 0)
     {
         return TianTongDevice::DeviceType::UNDERWATER;
     }else
@@ -468,7 +468,7 @@ void TcpServer::forward_message_to_mqtt(std::shared_ptr<ClientSession> sender, c
         {
             continue;
         }
-        std::string topic = PUB_TOPIC + std::to_string((groupType + 1) % 2 ) + "/" + std::to_string(i + 1);
+        std::string topic = PUB_TOPIC + std::to_string((groupType) % 2 ) + "/" + std::to_string(i + 1);
         //std::cout << "Publishing to topic: " << topic << std::endl;
         LOG_DEBUG << "Publishing to topic: " << topic;
         mqtt_client->send_message(topic, message);
