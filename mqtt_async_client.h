@@ -27,6 +27,7 @@ public:
     void send_message(const std::string& topic, const std::string& message);
     void stop();
     bool is_connected() const;
+    void stop_reconnect();
 private:
     // 绑定所有回调（异步客户端支持）
     void bind_callbacks();
@@ -38,4 +39,5 @@ private:
     
     int port_;
     bool is_connected_ = false;
+    bool is_stop_connect_ = false;
 };

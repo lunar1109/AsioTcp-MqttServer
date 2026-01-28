@@ -26,7 +26,7 @@
 //mqtt服务器宏定义
 #define MQTT_ADDRESS     ("39.103.217.179")
 #define MQTT_PORT        (10200)
-#define CLIENTID    ("TJUAsyncClient256")
+#define CLIENTID    ("TJUAsyncClient256-11001")
 //#define PUB_TOPIC   "hzztest/send"
 //#define SUB_TOPIC   "hzztest/recv"
 #define PUB_TOPIC     ("zx/2105/1/")

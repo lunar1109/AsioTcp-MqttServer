@@ -190,6 +190,8 @@ void MqttAsyncClient::start() {
 
 void MqttAsyncClient::reconnect()
 {
+    if(is_stop_connect_ == true)
+    return;
     boost::asio::steady_timer tim_reconnect_delay(ioc_);
     //5s重连延迟
     tim_reconnect_delay.expires_after(std::chrono::seconds(5));
@@ -220,6 +222,7 @@ void MqttAsyncClient::send_message(const std::string &topic, const std::string &
 
 void MqttAsyncClient::stop()
 {
+    stop_reconnect();
     if (client_->connected()) {
         // 发送断开连接请求
         client_->async_disconnect(
@@ -244,4 +247,9 @@ void MqttAsyncClient::stop()
 bool MqttAsyncClient::is_connected() const
 {
     return is_connected_;
+}
+
+void MqttAsyncClient::stop_reconnect()
+{
+    is_stop_connect_ = true;
 }
