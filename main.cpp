@@ -19,12 +19,13 @@ int main() {
   // 信号处理函数（支持优雅关闭）
   // server.tcp_server();
   // 设置信号处理（SIGINT: Ctrl+C, SIGTERM: 终止信号）
+  auto io_ctx = TcpServer::get_instance().get_iocontext();
   //初始化日志系统
-  Logger::init();
+  Logger::init(*io_ctx);
 
   //std::cout << SERVER_VERSION << std::endl;
   LOG_INFO << SERVER_VERSION;
-  auto io_ctx = TcpServer::get_instance().get_iocontext();
+  
   signal_set signals(*io_ctx, SIGINT, SIGTERM);
   signals.async_wait(boost::bind(signal_handler, boost::placeholders::_1, boost::placeholders::_2, std::ref(*io_ctx)));
 

@@ -101,6 +101,7 @@ class ClientSession : public std::enable_shared_from_this<ClientSession> {
             DATA = 1,
             CEK = 2,
             SHOW = 3,
+            SM4 = 4,
             TIMEOUT = 254,
             UNKNOWN = 255
         };

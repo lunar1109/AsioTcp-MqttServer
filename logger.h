@@ -12,6 +12,7 @@
 #include <boost/log/utility/setup/console.hpp>
 #include <boost/log/support/date_time.hpp>
 #include <boost/filesystem.hpp>
+#include <boost/asio.hpp>
 
 namespace logging = boost::log;
 namespace src = boost::log::sources;
@@ -53,7 +54,7 @@ inline std::ostream& operator<< (std::ostream& strm, severity_level level)
 
 class Logger {
 public:
-    static void init();
+    static void init(boost::asio::io_context& io_context);
     static src::severity_logger<severity_level>& get_logger();
 };
 

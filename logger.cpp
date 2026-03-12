@@ -2,7 +2,17 @@
 #include "common.h"
 
 src::severity_logger<severity_level> global_logger;
-void Logger::init()
+void schedule_log_cleaning(boost::asio::io_context& io_context, std::shared_ptr<sinks::text_file_backend> file_backend) {
+    auto timer = std::make_shared<boost::asio::steady_timer>(io_context, std::chrono::hours(24)); // 每 24 小时执行一次
+    timer->async_wait([timer, file_backend](const boost::system::error_code& ec) {
+        if (!ec) {
+            file_backend->scan_for_files(); // 扫描并清理日志文件
+            std::cout << "日志文件清理已执行" << std::endl;
+            schedule_log_cleaning(static_cast<boost::asio::io_context&>(timer->get_executor().context()), file_backend); // 重新设置定时器
+        }
+    });
+}
+void Logger::init(boost::asio::io_context& io_context)
 {
     try{
         // 添加属性
@@ -43,6 +53,20 @@ void Logger::init()
             )
         );
 
+        // 配置文件收集器，限制日志文件保留时间为 14 天
+        auto backend = file_sink->locked_backend();
+        backend->set_file_collector(
+            sinks::file::make_collector(
+                keywords::target = LOG_FILE_PATH, // 日志文件存储路径
+                keywords::max_size = 500 * 1024 * 1024, // 500MB
+                keywords::max_files = 14, // 14 个文件
+                keywords::min_free_space = 100 * 1024 * 1024 // 100MB
+            )
+        );
+
+        // 自动扫描并清理超过 14 天的日志文件
+        file_sink->locked_backend()->scan_for_files();
+        schedule_log_cleaning(io_context, std::shared_ptr<sinks::text_file_backend>(backend.get(), [](sinks::text_file_backend*){}));
         // 设置自动刷新
         file_sink->locked_backend()->auto_flush(true);
         // 设置日志级别

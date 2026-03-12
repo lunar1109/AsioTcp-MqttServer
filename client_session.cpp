@@ -6,40 +6,57 @@
 
 
 void ClientSession::start() {
-     // 添加错误检查
-     boost::system::error_code ec;
-     auto endpoint = mDevice.mDeviceSocket->remote_endpoint(ec);
-     //std::cout << "[Thread " << std::this_thread::get_id();
-     if (!ec) {
-         //std::cout << "New client connected: " << endpoint << std::endl;
-         LOG_INFO << "New client connected: " << endpoint;
-         boost::asio::socket_base::keep_alive option(true);
-         mDevice.mDeviceSocket->set_option(option, ec);
-         if(!ec)
-         {
-         }else
-         {
-            //std::cout << "New client connected (无法设置keep alive: " << ec.message() << ")" << std::endl;      
-            LOG_ERROR << "New client connected (无法设置keep alive: " << ec.message() << ")";
-        }
-        int fd = mDevice.mDeviceSocket->native_handle();  // 获取底层原生socket句柄
-        int keep_alive = 1;
-        int keep_idle = 60;              // 连接空闲60秒后，开始发送第一个保活探测包
-        int keep_interval = 5;           // 后续探测包每隔5秒发送一次
-        int keep_count = 3;              // 连续发送3个探测包无响应，则判定连接断开
+    boost::system::error_code ec;
+    auto endpoint = mDevice.mDeviceSocket->remote_endpoint(ec);
+    if (!ec) {
+        LOG_INFO << "New client connected: " << endpoint;
 
-        // 设置内核参数
-        setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &keep_alive, sizeof(keep_alive));
-        setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &keep_idle, sizeof(keep_idle));
-        setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &keep_interval, sizeof(keep_interval));
-        setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &keep_count, sizeof(keep_count));
-        
-        } else {
-         //std::cout << "New client connected (无法获取端点信息: " << ec.message() << ")" << std::endl;
-            LOG_ERROR << "New client connected (无法获取端点信息: " << ec.message() << ")";
+        // 1. 获取底层原生socket句柄（后续所有配置基于原生句柄，去冗余）
+        int fd = mDevice.mDeviceSocket->native_handle();
+        if (fd < 0) {
+            LOG_ERROR << "获取原生socket句柄失败，fd=" << fd;
+            do_read();
+            return;
         }
-     
-     do_read();
+
+        // 2. 开启SO_KEEPALIVE选项（核心，仅调用一次，避免冗余）
+        int keep_alive = 1;
+        int ret = setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &keep_alive, sizeof(keep_alive));
+        if (ret != 0) {
+            LOG_ERROR << "开启SO_KEEPALIVE失败，错误码: " << errno << "，描述: " << strerror(errno);
+        } else {
+            LOG_INFO << "SO_KEEPALIVE选项开启成功";
+        }
+
+        // 3. 配置TCP层Keepalive探测参数（60秒空闲/5秒间隔/3次探测，带错误检查）
+        int keep_idle = 60;        // 空闲60秒发首次探测包
+        int keep_interval = 5;     // 探测包间隔5秒
+        int keep_count = 3;        // 3次无响应则断开
+
+        // 设置「首次探测空闲时间」
+        ret = setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &keep_idle, sizeof(keep_idle));
+        if (ret != 0) {
+            LOG_ERROR << "设置TCP_KEEPIDLE(60s)失败，错误码: " << errno << "，描述: " << strerror(errno);
+        }
+        // 设置「探测包间隔时间」
+        ret = setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &keep_interval, sizeof(keep_interval));
+        if (ret != 0) {
+            LOG_ERROR << "设置TCP_KEEPINTVL(5s)失败，错误码: " << errno << "，描述: " << strerror(errno);
+        }
+        // 设置「最大探测次数」
+        ret = setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &keep_count, sizeof(keep_count));
+        if (ret != 0) {
+            LOG_ERROR << "设置TCP_KEEPCNT(3次)失败，错误码: " << errno << "，描述: " << strerror(errno);
+        }
+        if (ret == 0) {
+            LOG_INFO << "TCP Keepalive参数配置成功：idle=60s, interval=5s, count=3次";
+        }
+
+    } else {
+        LOG_ERROR << "New client connected (无法获取端点信息: " << ec.message() << ")";
+    }
+
+    do_read();
 }
 
 // 设置客户端分组和设备类型（认证后调用）
@@ -374,7 +391,15 @@ void ClientSession::process_received_data()
                     error_count_++;
                     break;
                 }
-            } else {
+            }else if(is_authenticated())
+            {
+                msg_type = ProtocolType::SM4;
+                message = received_buffer_.substr(0);
+                message_length = message.length();
+                std::string hex_str = to_hex_string(message);
+                LOG_INFO << "SM4 message:" << hex_str;
+            } 
+            else {
                 received_buffer_.erase(0, 1); // 修改缓冲区，必须锁内
                 msg_type = ProtocolType::UNKNOWN;   
                 continue;
@@ -436,6 +461,9 @@ void ClientSession::process_received_data()
         } else if (msg_type == ProtocolType::SHOW)
         {
             TcpServer::get_instance().forwart_groups_message(shared_from_this());
+        } else if (msg_type == ProtocolType::SM4)
+        {
+            TcpServer::get_instance().forward_message_to_mqtt(shared_from_this(), message);
         }
     }
 
