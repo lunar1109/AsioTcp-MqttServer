@@ -26,7 +26,7 @@
 //mqtt服务器宏定义
 #define MQTT_ADDRESS     ("39.103.217.179")
 #define MQTT_PORT        (10200)
-#define CLIENTID    ("TJUAsyncClient256-11001")
+#define CLIENTID    ("TJUAsyncClient256")
 //#define PUB_TOPIC   "hzztest/send"
 //#define SUB_TOPIC   "hzztest/recv"
 #define PUB_TOPIC     ("zx/2105/1/")
@@ -41,12 +41,12 @@
 /************************************************/
 //tcp服务器宏定义
 #define ENTH0_ADDR	"172.23.145.2"  // 设置IP地址，其他情况要使用ifconfig下面输出的网络地址
-#define ENTH0_PORT	(11001)
+#define ENTH0_PORT	(8888)
 #define MAX_LISTENERS 10
 /************************************************/
 //日志宏定义
-#define LOG_FILE_PATH ("logs-11001")
-#define LOG_FILE_NAME ("logs-11001/server_%Y%m%d.log")
+#define LOG_FILE_PATH ("logs-8888")
+#define LOG_FILE_NAME ("logs-8888/server_%Y%m%d.log")
 
 
 typedef boost::shared_ptr<boost::asio::io_context> io_context_ptr;
