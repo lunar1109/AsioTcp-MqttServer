@@ -5,7 +5,7 @@
             "type": "shell",  // 改为 shell 类型（调用 make 命令）
             "label": "asio build (make a.out)",  // 任务名称（后续调试可引用）
             "command": "make",  // 调用 make 执行增量编译
-            "args": ["a.out","-j2"],    // 可选：多线程编译（加速，根据CPU核心数调整）
+            "args": ["-j2"],    // 可选：多线程编译（加速，根据CPU核心数调整）
             "options": {
                 "cwd": "${workspaceFolder}"  // 工作目录为项目根目录（Makefile所在目录）
             },
@@ -16,7 +16,7 @@
                 "kind": "build",
                 "isDefault": true  // 设置为默认编译任务（Ctrl+Shift+B 直接执行）
             },
-            "detail": "使用Makefile增量编译asio项目：编译修改过的cpp → 链接为a.out"
+            "detail": "使用Makefile增量编译asio项目：编译修改过的cpp → 链接为tiantong_sever_static"
         },
         // {
         //     "type": "shell",  // 改为 shell 类型（调用 make 命令）
